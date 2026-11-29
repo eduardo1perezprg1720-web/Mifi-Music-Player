@@ -54,7 +54,8 @@ class MusicRepository(private val context: Context) {
                     mimeType = cursor.getString(mimeCol),
                     uri = ContentUris.withAppendedId(collection, id),
                     dateAdded = cursor.getLong(dateAddedCol),
-                    folderPath = folderPath
+                    folderPath = folderPath,
+                    dataPath = dataPath
                 )
             }
         }

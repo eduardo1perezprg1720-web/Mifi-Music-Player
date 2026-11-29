@@ -10,11 +10,18 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +42,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -183,6 +192,17 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
     val audioSource by PlaybackInfo.source.collectAsState()
     val outputDevice by PlaybackInfo.outputDevice.collectAsState()
 
+    val context = LocalContext.current
+    var showLyrics by remember { mutableStateOf(false) }
+    var lyricsResult by remember { mutableStateOf<LyricsResult?>(null) }
+    var isLoadingLyrics by remember { mutableStateOf(false) }
+
+    LaunchedEffect(ui.mediaItem?.mediaId) {
+        isLoadingLyrics = true
+        lyricsResult = LyricsManager.loadLyrics(context, ui.mediaItem)
+        isLoadingLyrics = false
+    }
+
     var showQueue by remember { mutableStateOf(false) }
     if (showQueue) {
         QueueScreen(controller, ui, dominantColor = dominantColor, onDismiss = { showQueue = false })
@@ -294,7 +314,7 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                         )
                     }
 
-                    // Carátula grande con deslice y transición suave Crossfade
+                    // Carátula grande con deslice y toque para alternar letras
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -309,6 +329,11 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                 .offset { IntOffset(swipeOffsetX.value.roundToInt(), 0) }
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onTap = { showLyrics = !showLyrics }
+                                    )
+                                }
                                 .pointerInput(Unit) {
                                     detectHorizontalDragGestures(
                                         onHorizontalDrag = { change, dragAmount ->
@@ -350,19 +375,44 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                     )
                                 }
                         ) {
-                            Crossfade(
-                                targetState = ui.art,
-                                animationSpec = tween(durationMillis = 400),
-                                label = "MainArtCrossfade"
-                            ) { art ->
-                                if (art != null) {
-                                    Image(
-                                        bitmap = art,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
+                            if (!showLyrics) {
+                                Crossfade(
+                                    targetState = ui.art,
+                                    animationSpec = tween(durationMillis = 400),
+                                    label = "MainArtCrossfade"
+                                ) { art ->
+                                    if (art != null) {
+                                        Image(
+                                            bitmap = art,
+                                            contentDescription = "Carátula",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                                // Indicador sutil de toque para ver letra
+                                Surface(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(12.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color.Black.copy(alpha = 0.55f)
+                                ) {
+                                    Text(
+                                        "Letra",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
+                            } else {
+                                LyricsView(
+                                    lyricsResult = lyricsResult,
+                                    isLoading = isLoadingLyrics,
+                                    positionMs = ui.positionMs,
+                                    dominantColor = dominantColor,
+                                    onSeekTo = { timeMs -> controller.seekTo(timeMs) }
+                                )
                             }
                         }
                     }
@@ -571,6 +621,129 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LyricsView(
+    lyricsResult: LyricsResult?,
+    isLoading: Boolean,
+    positionMs: Long,
+    dominantColor: Color,
+    onSeekTo: (Long) -> Unit
+) {
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val onSurfaceMuted = MaterialTheme.colorScheme.onSurfaceVariant
+
+    // Garantizar alto contraste entre la línea activa y el fondo del tema
+    val activeColor = remember(dominantColor, surfaceColor) {
+        val domLuminance = dominantColor.luminance()
+        val bgLuminance = surfaceColor.luminance()
+        if (kotlin.math.abs(domLuminance - bgLuminance) < 0.25f) {
+            if (bgLuminance < 0.5f) Color(0xFFFFD700) else Color(0xFF8A6D1A)
+        } else {
+            dominantColor
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(16.dp))
+            .background(surfaceColor)
+            .padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            isLoading -> {
+                CircularProgressIndicator(color = activeColor)
+            }
+            lyricsResult == null || lyricsResult.lines.isEmpty() -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Text(
+                        "Sin letra disponible",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = onSurface
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Coloca un archivo .lrc en la misma carpeta o asegúrate de que la canción tenga la letra incrustada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = onSurfaceMuted,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            !lyricsResult.isSynced -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(vertical = 24.dp)
+                ) {
+                    items(lyricsResult.lines) { line ->
+                        Text(
+                            text = line.text,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+            else -> {
+                val lines = lyricsResult.lines
+                val activeIndex = remember(lines, positionMs) {
+                    lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
+                }
+                val listState = rememberLazyListState()
+
+                LaunchedEffect(activeIndex) {
+                    if (lines.isNotEmpty()) {
+                        listState.animateScrollToItem(
+                            index = (activeIndex - 2).coerceAtLeast(0)
+                        )
+                    }
+                }
+
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(vertical = 60.dp)
+                ) {
+                    itemsIndexed(lines, key = { i, line -> "${line.timeMs}_$i" }) { index, line ->
+                        val isActive = index == activeIndex
+                        
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (isActive) activeColor.copy(alpha = 0.18f) else Color.Transparent
+                                )
+                                .clickable { onSeekTo(line.timeMs) }
+                                .padding(vertical = 8.dp, horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = line.text,
+                                style = if (isActive) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isActive) activeColor else onSurfaceMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                 }
             }
         }

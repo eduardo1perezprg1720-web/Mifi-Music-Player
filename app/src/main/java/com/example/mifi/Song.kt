@@ -1,6 +1,7 @@
 package com.example.mifi
 
 import android.net.Uri
+import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 
@@ -13,7 +14,8 @@ data class Song(
     val mimeType: String?,
     val uri: Uri,
     val dateAdded: Long = 0L,
-    val folderPath: String = ""
+    val folderPath: String = "",
+    val dataPath: String = ""
 )
 
 fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
@@ -24,6 +26,7 @@ fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
+            .setExtras(Bundle().apply { putString("dataPath", dataPath) })
             .build()
     )
     .build()

@@ -216,7 +216,11 @@ fun SongList(
     onAddToEnd: (Song) -> Unit,
     onDelete: (Song) -> Unit
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
         itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
             SongRow(
                 song = song,
@@ -228,7 +232,6 @@ fun SongList(
                 onAddToEnd = { onAddToEnd(song) },
                 onDelete = { onDelete(song) }
             )
-            HorizontalDivider()
         }
     }
 }
@@ -252,7 +255,10 @@ private fun SongRow(
     }
 
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = {
             AlbumArtThumbnail(songId = song.id, size = 48.dp, pixels = 128)
         },
@@ -396,26 +402,39 @@ private fun AlbumGrid(albums: List<AlbumInfo>, onClick: (AlbumInfo) -> Unit) {
 
 @Composable
 private fun ArtistList(artists: List<ArtistInfo>, onClick: (ArtistInfo) -> Unit) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
         items(artists, key = { it.name }) { artist ->
             ListItem(
-                modifier = Modifier.clickable { onClick(artist) },
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onClick(artist) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 headlineContent = { Text(artist.name, maxLines = 1) },
                 supportingContent = {
                     Text("${artist.albumCount} álbumes · ${artist.songs.size} canciones", maxLines = 1)
                 }
             )
-            HorizontalDivider()
         }
     }
 }
 
 @Composable
 private fun FolderList(folders: List<FolderInfo>, onClick: (FolderInfo) -> Unit) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
         items(folders, key = { it.path }) { folder ->
             ListItem(
-                modifier = Modifier.clickable { onClick(folder) },
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onClick(folder) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 headlineContent = { Text(folder.name, maxLines = 1) },
                 supportingContent = {
                     Text(folder.path, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -424,7 +443,6 @@ private fun FolderList(folders: List<FolderInfo>, onClick: (FolderInfo) -> Unit)
                     Text("${folder.songs.size} canciones", style = MaterialTheme.typography.bodySmall)
                 }
             )
-            HorizontalDivider()
         }
     }
 }
@@ -478,10 +496,17 @@ private fun PlaylistSection(
                     )
                 }
             } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     items(playlists, key = { it.name }) { playlist ->
                         ListItem(
-                            modifier = Modifier.clickable { selected = playlist.name },
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { selected = playlist.name },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text(playlist.name, maxLines = 1) },
                             supportingContent = { Text("${playlist.songIds.size} canciones") },
                             trailingContent = {
@@ -493,7 +518,6 @@ private fun PlaylistSection(
                                 }
                             }
                         )
-                        HorizontalDivider()
                     }
                 }
             }
