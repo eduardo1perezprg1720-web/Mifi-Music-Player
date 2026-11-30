@@ -13,12 +13,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.palette.graphics.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -59,4 +62,46 @@ fun AlbumArtThumbnail(
             )
         }
     }
+}
+
+@Composable
+fun rememberSongThumbnail(songId: Long?, pixels: Int = 256): ImageBitmap? {
+    val context = LocalContext.current
+    var bitmap by remember(songId) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(songId) {
+        if (songId == null) {
+            bitmap = null
+        } else {
+            bitmap = withContext(Dispatchers.IO) {
+                runCatching {
+                    val uri = ContentUris.withAppendedId(
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId
+                    )
+                    context.contentResolver.loadThumbnail(uri, Size(pixels, pixels), null)
+                        .asImageBitmap()
+                }.getOrNull()
+            }
+        }
+    }
+    return bitmap
+}
+
+@Composable
+fun rememberDominantColor(art: ImageBitmap?): Color {
+    var dominantColor by remember(art) { mutableStateOf(Color(0xFFD4AF37)) }
+
+    LaunchedEffect(art) {
+        if (art != null) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val androidBitmap = art.asAndroidBitmap()
+                    val palette = Palette.from(androidBitmap).generate()
+                    val vibrant = palette.getVibrantColor(0.toInt())
+                    val dominantInt = if (vibrant != 0) vibrant else palette.getDominantColor(0xFFD4AF37.toInt())
+                    dominantColor = Color(dominantInt)
+                }
+            }
+        }
+    }
+    return dominantColor
 }

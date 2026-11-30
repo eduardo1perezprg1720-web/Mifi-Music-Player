@@ -58,25 +58,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-@Composable
-fun rememberDominantColor(art: ImageBitmap?): Color {
-    var dominantColor by remember(art) { mutableStateOf(Color(0xFFD4AF37)) }
 
-    LaunchedEffect(art) {
-        if (art != null) {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val androidBitmap = art.asAndroidBitmap()
-                    val palette = Palette.from(androidBitmap).generate()
-                    val vibrant = palette.getVibrantColor(0.toInt())
-                    val dominantInt = if (vibrant != 0) vibrant else palette.getDominantColor(0xFFD4AF37.toInt())
-                    dominantColor = Color(dominantInt)
-                }
-            }
-        }
-    }
-    return dominantColor
-}
 
 @Composable
 fun WaveformSlider(

@@ -1,8 +1,9 @@
 package com.example.mifi
 
 enum class SongSortOption(val label: String) {
-    TITLE_ASC("A-Z"),
-    TITLE_DESC("Z-A"),
+    TRACK_ASC("Número de pista"),
+    TITLE_ASC("Nombre (A-Z)"),
+    TITLE_DESC("Nombre (Z-A)"),
     RECENT_FIRST("Más recientes primero"),
     OLDEST_FIRST("Más antiguas primero"),
     DURATION_DESC("Duración: más larga primero"),
@@ -10,6 +11,7 @@ enum class SongSortOption(val label: String) {
 }
 
 fun List<Song>.applySort(option: SongSortOption): List<Song> = when (option) {
+    SongSortOption.TRACK_ASC -> sortedBy { if (it.trackNumber > 0) it.trackNumber else Int.MAX_VALUE }
     SongSortOption.TITLE_ASC -> sortedBy { it.title.lowercase() }
     SongSortOption.TITLE_DESC -> sortedByDescending { it.title.lowercase() }
     SongSortOption.RECENT_FIRST -> sortedByDescending { it.dateAdded }

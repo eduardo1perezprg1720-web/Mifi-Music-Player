@@ -12,7 +12,8 @@ data class ArtistInfo(
     val name: String,
     val songs: List<Song>
 ) {
-    val albumCount: Int get() = songs.map { it.album }.distinct().size
+    val albumCount: Int get() = songs.map { it.album.trim().lowercase() }.distinct().size
+    val representativeSongId: Long get() = songs.first().id
 }
 
 data class FolderInfo(
@@ -24,12 +25,21 @@ data class FolderInfo(
 }
 
 fun List<Song>.toAlbums(): List<AlbumInfo> =
-    groupBy { it.album to it.artist }
-        .map { (key, songs) -> AlbumInfo(key.first, key.second, songs) }
-        .sortedBy { it.name.lowercase() }
+    groupBy { song ->
+        song.album.trim().ifEmpty { "Álbum desconocido" }.lowercase()
+    }.map { (_, songs) ->
+        val representative = songs.first()
+        val albumName = representative.album.trim().ifEmpty { "Álbum desconocido" }
+        val artistName = representative.artist.trim().ifEmpty { "Artista desconocido" }
+        AlbumInfo(
+            name = albumName,
+            artist = artistName,
+            songs = songs.sortedBy { it.title.lowercase() }
+        )
+    }.sortedBy { it.name.lowercase() }
 
 fun List<Song>.toArtists(): List<ArtistInfo> =
-    groupBy { it.artist }
+    groupBy { it.artist.trim().ifEmpty { "Artista desconocido" } }
         .map { (artist, songs) -> ArtistInfo(artist, songs) }
         .sortedBy { it.name.lowercase() }
 

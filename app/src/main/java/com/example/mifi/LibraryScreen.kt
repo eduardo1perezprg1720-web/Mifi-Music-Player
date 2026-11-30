@@ -47,11 +47,13 @@ fun LibraryScreen() {
     LaunchedEffect(Unit) {
         FavoritesManager.init(context)
         PlaylistManager.init(context)
+        ArtistImageManager.init(context)
     }
 
     var showPlayer by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(LibraryTab.CANCIONES) }
+    var isDetailActive by remember { mutableStateOf(false) }
 
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
@@ -69,6 +71,17 @@ fun LibraryScreen() {
     }
 
     val scope = rememberCoroutineScope()
+    var activeArtistForImage by remember { mutableStateOf<String?>(null) }
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        val artist = activeArtistForImage
+        if (uri != null && artist != null) {
+            scope.launch {
+                ArtistImageManager.setCustomImage(context, artist, uri)
+            }
+        }
+    }
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var currentPlayingId by remember { mutableStateOf<Long?>(null) }
@@ -215,79 +228,81 @@ fun LibraryScreen() {
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
             topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    ),
-                    title = {
-                        if (searchOpen) {
-                            OutlinedTextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(searchFocus),
-                                placeholder = { Text("Buscar canción, álbum...") },
-                                leadingIcon = { Icon(PlayerIcons.Search, contentDescription = null) },
-                                singleLine = true,
-                                shape = RoundedCornerShape(28.dp)
-                            )
-                        } else {
-                            Column {
-                                Image(
-                                    painter = painterResource(R.drawable.logo_mifi),
-                                    contentDescription = "MiFi",
-                                    modifier = Modifier.height(28.dp)
+                if (!isDetailActive) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            scrolledContainerColor = Color.Transparent
+                        ),
+                        title = {
+                            if (searchOpen) {
+                                OutlinedTextField(
+                                    value = query,
+                                    onValueChange = { query = it },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(searchFocus),
+                                    placeholder = { Text("Buscar canción, álbum...") },
+                                    leadingIcon = { Icon(PlayerIcons.Search, contentDescription = null) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(28.dp)
                                 )
-                                Text(
-                                    "v$version · ${songs.size} canciones",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
+                            } else {
+                                Column {
+                                    Image(
+                                        painter = painterResource(R.drawable.logo_mifi),
+                                        contentDescription = "MiFi",
+                                        modifier = Modifier.height(28.dp)
+                                    )
+                                    Text(
+                                        "v$version · ${songs.size} canciones",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
                             }
-                        }
-                    },
-                    actions = {
-                        if (searchOpen) {
-                            IconButton(onClick = { query = ""; searchOpen = false }) {
-                                Icon(PlayerIcons.Close, contentDescription = "Cerrar búsqueda")
-                            }
-                        } else {
-                            IconButton(onClick = { searchOpen = true }) {
-                                Icon(PlayerIcons.Search, contentDescription = "Buscar")
-                            }
-                            if (selectedTab == LibraryTab.CANCIONES) {
-                                Box {
-                                    IconButton(onClick = { sortMenuExpanded = true }) {
-                                        Icon(PlayerIcons.Sort, contentDescription = "Ordenar")
-                                    }
-                                    DropdownMenu(
-                                        expanded = sortMenuExpanded,
-                                        onDismissRequest = { sortMenuExpanded = false },
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
-                                    ) {
-                                        SongSortOption.entries.forEach { option ->
-                                            DropdownMenuItem(
-                                                text = { Text(option.label) },
-                                                trailingIcon = { if (option == sortOption) Text("✓") },
-                                                onClick = {
-                                                    sortOption = option
-                                                    sortMenuExpanded = false
-                                                }
-                                            )
+                        },
+                        actions = {
+                            if (searchOpen) {
+                                IconButton(onClick = { query = ""; searchOpen = false }) {
+                                    Icon(PlayerIcons.Close, contentDescription = "Cerrar búsqueda")
+                                }
+                            } else {
+                                IconButton(onClick = { searchOpen = true }) {
+                                    Icon(PlayerIcons.Search, contentDescription = "Buscar")
+                                }
+                                if (selectedTab == LibraryTab.CANCIONES) {
+                                    Box {
+                                        IconButton(onClick = { sortMenuExpanded = true }) {
+                                            Icon(PlayerIcons.Sort, contentDescription = "Ordenar")
+                                        }
+                                        DropdownMenu(
+                                            expanded = sortMenuExpanded,
+                                            onDismissRequest = { sortMenuExpanded = false },
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                                        ) {
+                                            SongSortOption.entries.forEach { option ->
+                                                DropdownMenuItem(
+                                                    text = { Text(option.label) },
+                                                    trailingIcon = { if (option == sortOption) Text("✓") },
+                                                    onClick = {
+                                                        sortOption = option
+                                                        sortMenuExpanded = false
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
+                            IconButton(onClick = { showSettings = true }) {
+                                Icon(PlayerIcons.Settings, contentDescription = "Ajustes")
+                            }
                         }
-                        IconButton(onClick = { showSettings = true }) {
-                            Icon(PlayerIcons.Settings, contentDescription = "Ajustes")
-                        }
-                    }
-                )
+                    )
+                }
             },
             bottomBar = { controller?.let { NowPlayingBar(it, onOpen = { showPlayer = true }) } }
         ) { padding ->
@@ -315,7 +330,12 @@ fun LibraryScreen() {
                     onPlaySongs = playSongs,
                     onAddNext = addNext,
                     onAddToEnd = addToEnd,
-                    onDelete = { song -> deleteSong(song) }
+                    onDelete = { song -> deleteSong(song) },
+                    onPickArtistImage = { artistName ->
+                        activeArtistForImage = artistName
+                        imagePickerLauncher.launch("image/*")
+                    },
+                    onDetailActiveChanged = { isDetailActive = it }
                 )
             }
         }

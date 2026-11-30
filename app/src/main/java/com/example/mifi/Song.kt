@@ -15,7 +15,8 @@ data class Song(
     val uri: Uri,
     val dateAdded: Long = 0L,
     val folderPath: String = "",
-    val dataPath: String = ""
+    val dataPath: String = "",
+    val trackNumber: Int = 0
 )
 
 fun Song.toMediaItem(): MediaItem = MediaItem.Builder()

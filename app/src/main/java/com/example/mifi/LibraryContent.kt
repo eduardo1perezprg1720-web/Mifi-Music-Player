@@ -20,9 +20,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 enum class LibraryTab { CANCIONES, ALBUMES, ARTISTAS, CARPETAS, FAVORITOS, PLAYLIST }
@@ -53,10 +63,16 @@ fun LibraryContent(
     onPlaySongs: (List<Song>, Int) -> Unit,
     onAddNext: (Song) -> Unit,
     onAddToEnd: (Song) -> Unit,
-    onDelete: (Song) -> Unit
+    onDelete: (Song) -> Unit,
+    onPickArtistImage: (String) -> Unit,
+    onDetailActiveChanged: (Boolean) -> Unit = {}
 ) {
     var destination by remember { mutableStateOf<LibraryDestination>(LibraryDestination.Tabs) }
     val favorites by FavoritesManager.ids.collectAsState()
+
+    LaunchedEffect(destination) {
+        onDetailActiveChanged(destination != LibraryDestination.Tabs)
+    }
 
     BackHandler(enabled = destination != LibraryDestination.Tabs) {
         destination = LibraryDestination.Tabs
@@ -72,6 +88,8 @@ fun LibraryContent(
                 modifier = modifier,
                 title = dest.album.name,
                 subtitle = dest.album.artist,
+                representativeSongId = dest.album.representativeSongId,
+                artistNameForAvatar = null,
                 songs = dest.album.songs,
                 favorites = favorites,
                 currentPlayingId = currentPlayingId,
@@ -88,6 +106,8 @@ fun LibraryContent(
                 modifier = modifier,
                 title = dest.artist.name,
                 subtitle = "${dest.artist.songs.size} canciones",
+                representativeSongId = dest.artist.representativeSongId,
+                artistNameForAvatar = dest.artist.name,
                 songs = dest.artist.songs,
                 favorites = favorites,
                 currentPlayingId = currentPlayingId,
@@ -153,7 +173,11 @@ fun LibraryContent(
                         it.name.contains(q, ignoreCase = true)
                     }
                 }
-                ArtistList(filtered) { artist -> destination = LibraryDestination.ArtistDetail(artist) }
+                ArtistList(
+                    artists = filtered,
+                    onClick = { artist -> destination = LibraryDestination.ArtistDetail(artist) },
+                    onPickImage = onPickArtistImage
+                )
             }
             LibraryTab.CARPETAS -> {
                 val filtered = remember(folders, q) {
@@ -207,6 +231,96 @@ fun LibraryContent(
 }
 
 @Composable
+fun AlphabetIndexBar(
+    songs: List<Song>,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    modifier: Modifier = Modifier
+) {
+    val alphabet = remember { ('A'..'Z') + '#' }
+    val scope = rememberCoroutineScope()
+    var activeLetter by remember { mutableStateOf<Char?>(null) }
+    var touchY by remember { mutableFloatStateOf(0f) }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .width(36.dp)
+            .fillMaxHeight()
+            .padding(vertical = 8.dp)
+            .pointerInput(songs) {
+                detectVerticalDragGestures(
+                    onDragStart = { offset ->
+                        touchY = offset.y
+                        val totalHeight = size.height.toFloat().coerceAtLeast(1f)
+                        val index = (offset.y / totalHeight * alphabet.size).toInt().coerceIn(0, alphabet.size - 1)
+                        val letter = alphabet[index]
+                        activeLetter = letter
+                        val targetIndex = songs.indexOfFirst {
+                            val firstChar = it.title.trim().uppercase().firstOrNull() ?: '#'
+                            if (letter == '#') !firstChar.isLetter() else firstChar == letter
+                        }
+                        if (targetIndex != -1) {
+                            scope.launch { listState.scrollToItem(targetIndex) }
+                        }
+                    },
+                    onVerticalDrag = { change, _ ->
+                        change.consume()
+                        touchY = change.position.y
+                        val totalHeight = size.height.toFloat().coerceAtLeast(1f)
+                        val index = (change.position.y / totalHeight * alphabet.size).toInt().coerceIn(0, alphabet.size - 1)
+                        val letter = alphabet[index]
+                        activeLetter = letter
+                        val targetIndex = songs.indexOfFirst {
+                            val firstChar = it.title.trim().uppercase().firstOrNull() ?: '#'
+                            if (letter == '#') !firstChar.isLetter() else firstChar == letter
+                        }
+                        if (targetIndex != -1) {
+                            scope.launch { listState.scrollToItem(targetIndex) }
+                        }
+                    },
+                    onDragEnd = { activeLetter = null },
+                    onDragCancel = { activeLetter = null }
+                )
+            },
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        val containerHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+
+        Column(
+            modifier = Modifier.fillMaxHeight().padding(end = 4.dp),
+            verticalArrangement = Arrangement.SpaceEvenly,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            alphabet.forEach { char ->
+                Text(
+                    text = char.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (activeLetter == char) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    fontWeight = if (activeLetter == char) FontWeight.Bold else FontWeight.Normal
+                )
+            }
+        }
+
+        activeLetter?.let { letter ->
+            Box(
+                modifier = Modifier
+                    .offset(x = (-46).dp, y = (touchY - (containerHeight / 2f)).dp)
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = letter.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun SongList(
     songs: List<Song>,
     favorites: Set<Long>,
@@ -216,21 +330,36 @@ fun SongList(
     onAddToEnd: (Song) -> Unit,
     onDelete: (Song) -> Unit
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-            SongRow(
-                song = song,
-                isFavorite = song.id in favorites,
-                isCurrent = song.id == currentPlayingId,
-                onClick = { onClick(index) },
-                onToggleFavorite = { FavoritesManager.toggle(song.id) },
-                onPlayNext = { onAddNext(song) },
-                onAddToEnd = { onAddToEnd(song) },
-                onDelete = { onDelete(song) }
+    val listState = rememberLazyListState()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(end = if (songs.size > 8) 28.dp else 0.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                SongRow(
+                    song = song,
+                    isFavorite = song.id in favorites,
+                    isCurrent = song.id == currentPlayingId,
+                    onClick = { onClick(index) },
+                    onToggleFavorite = { FavoritesManager.toggle(song.id) },
+                    onPlayNext = { onAddNext(song) },
+                    onAddToEnd = { onAddToEnd(song) },
+                    onDelete = { onDelete(song) }
+                )
+            }
+        }
+
+        if (songs.size > 8) {
+            AlphabetIndexBar(
+                songs = songs,
+                listState = listState,
+                modifier = Modifier.align(Alignment.CenterEnd)
             )
         }
     }
@@ -401,21 +530,109 @@ private fun AlbumGrid(albums: List<AlbumInfo>, onClick: (AlbumInfo) -> Unit) {
 }
 
 @Composable
-private fun ArtistList(artists: List<ArtistInfo>, onClick: (ArtistInfo) -> Unit) {
+private fun ArtistAvatar(
+    artistName: String,
+    representativeSongId: Long,
+    size: androidx.compose.ui.unit.Dp
+) {
+    val customImages by ArtistImageManager.customImages.collectAsState()
+    val customPath = customImages[artistName]
+    var bitmap by remember(customPath) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(customPath) {
+        if (customPath != null) {
+            bitmap = withContext(Dispatchers.IO) {
+                runCatching {
+                    android.graphics.BitmapFactory.decodeFile(customPath)?.asImageBitmap()
+                }.getOrNull()
+            }
+        } else {
+            bitmap = null
+        }
+    }
+
+    if (bitmap != null) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Image(
+                bitmap = bitmap!!,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    } else {
+        AlbumArtThumbnail(songId = representativeSongId, size = size, pixels = 128)
+    }
+}
+
+@Composable
+private fun ArtistList(
+    artists: List<ArtistInfo>,
+    onClick: (ArtistInfo) -> Unit,
+    onPickImage: (String) -> Unit
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         items(artists, key = { it.name }) { artist ->
+            var menuExpanded by remember { mutableStateOf(false) }
+            val customImages by ArtistImageManager.customImages.collectAsState()
+            val hasCustomImage = customImages.containsKey(artist.name)
+
             ListItem(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
                     .clickable { onClick(artist) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = {
+                    ArtistAvatar(
+                        artistName = artist.name,
+                        representativeSongId = artist.representativeSongId,
+                        size = 48.dp
+                    )
+                },
                 headlineContent = { Text(artist.name, maxLines = 1) },
                 supportingContent = {
                     Text("${artist.albumCount} álbumes · ${artist.songs.size} canciones", maxLines = 1)
+                },
+                trailingContent = {
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(PlayerIcons.MoreVert, contentDescription = "Opciones")
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Cambiar foto del artista") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onPickImage(artist.name)
+                                }
+                            )
+                            if (hasCustomImage) {
+                                DropdownMenuItem(
+                                    text = { Text("Restaurar foto predeterminada") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        ArtistImageManager.removeCustomImage(artist.name)
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             )
         }
@@ -601,6 +818,8 @@ private fun DetailScreen(
     modifier: Modifier = Modifier,
     title: String,
     subtitle: String,
+    representativeSongId: Long? = null,
+    artistNameForAvatar: String? = null,
     songs: List<Song>,
     favorites: Set<Long>,
     currentPlayingId: Long?,
@@ -610,29 +829,161 @@ private fun DetailScreen(
     onAddToEnd: (Song) -> Unit,
     onDelete: (Song) -> Unit
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    var sortOption by remember { mutableStateOf(SongSortOption.TRACK_ASC) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    val sortedSongs = remember(songs, sortOption) { songs.applySort(sortOption) }
+
+    val themeMode by ThemeManager.mode.collectAsState()
+    val isStandardTheme = themeMode == ThemeMode.DARK || themeMode == ThemeMode.LIGHT || themeMode == ThemeMode.SYSTEM
+
+    val thumbnailArt = rememberSongThumbnail(representativeSongId)
+    val dominantColor = rememberDominantColor(thumbnailArt)
+    val headerBackgroundBrush = if (isStandardTheme) {
+        Brush.verticalGradient(
+            colors = listOf(
+                dominantColor.copy(alpha = 0.45f),
+                dominantColor.copy(alpha = 0.12f),
+                Color.Transparent
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color.Transparent
+            )
+        )
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(headerBackgroundBrush)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
                 Icon(PlayerIcons.Back, contentDescription = "Volver")
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Box {
+                IconButton(onClick = { sortMenuExpanded = true }) {
+                    Icon(PlayerIcons.Sort, contentDescription = "Filtrar y ordenar")
+                }
+                DropdownMenu(
+                    expanded = sortMenuExpanded,
+                    onDismissRequest = { sortMenuExpanded = false },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                ) {
+                    val options = listOf(
+                        SongSortOption.TRACK_ASC,
+                        SongSortOption.TITLE_ASC,
+                        SongSortOption.TITLE_DESC,
+                        SongSortOption.DURATION_ASC,
+                        SongSortOption.DURATION_DESC
+                    )
+                    options.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            trailingIcon = { if (option == sortOption) Text("✓") },
+                            onClick = {
+                                sortOption = option
+                                sortMenuExpanded = false
+                            }
+                        )
+                    }
+                }
             }
         }
-        HorizontalDivider()
-        SongList(
-            songs,
-            favorites,
-            currentPlayingId = currentPlayingId,
-            onClick = { index -> onPlaySongs(songs, index) },
-            onAddNext = onAddNext,
-            onAddToEnd = onAddToEnd,
-            onDelete = onDelete
-        )
+
+        val listState = rememberLazyListState()
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            // Item 0: Banner integrado dentro de la lista con degradado difuminado desde la parte superior
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp, horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (representativeSongId != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(160.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (artistNameForAvatar != null) {
+                                ArtistAvatar(
+                                    artistName = artistNameForAvatar,
+                                    representativeSongId = representativeSongId,
+                                    size = 160.dp
+                                )
+                            } else {
+                                AlbumArtThumbnail(songId = representativeSongId, size = 160.dp, pixels = 512)
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "$subtitle · ${songs.size} canciones",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Button(
+                        onClick = { if (sortedSongs.isNotEmpty()) onPlaySongs(sortedSongs, 0) },
+                        shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Icon(PlayerIcons.Play, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Reproducir todo")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
+            itemsIndexed(sortedSongs, key = { _, song -> song.id }) { index, song ->
+                SongRow(
+                    song = song,
+                    isFavorite = song.id in favorites,
+                    isCurrent = song.id == currentPlayingId,
+                    onClick = { onPlaySongs(sortedSongs, index) },
+                    onToggleFavorite = { FavoritesManager.toggle(song.id) },
+                    onPlayNext = { onAddNext(song) },
+                    onAddToEnd = { onAddToEnd(song) },
+                    onDelete = { onDelete(song) }
+                )
+            }
+        }
     }
 }
 

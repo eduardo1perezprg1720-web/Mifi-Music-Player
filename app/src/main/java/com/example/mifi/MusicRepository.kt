@@ -20,7 +20,8 @@ class MusicRepository(private val context: Context) {
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.MIME_TYPE,
             MediaStore.Audio.Media.DATE_ADDED,
-            MediaStore.Audio.Media.DATA
+            MediaStore.Audio.Media.DATA,
+            MediaStore.Audio.Media.TRACK
         )
 
         // Solo música (no tonos ni notas de voz) y de al menos 30 s
@@ -40,11 +41,15 @@ class MusicRepository(private val context: Context) {
             val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
             val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
+            val trackCol = cursor.getColumnIndex(MediaStore.Audio.Media.TRACK)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 val dataPath = cursor.getString(dataCol) ?: ""
                 val folderPath = dataPath.substringBeforeLast("/", "Música")
+                val trackVal = if (trackCol != -1) cursor.getInt(trackCol) else 0
+                val trackNumber = if (trackVal > 1000) trackVal % 1000 else trackVal
+
                 songs += Song(
                     id = id,
                     title = cursor.getString(titleCol) ?: "Sin título",
@@ -55,7 +60,8 @@ class MusicRepository(private val context: Context) {
                     uri = ContentUris.withAppendedId(collection, id),
                     dateAdded = cursor.getLong(dateAddedCol),
                     folderPath = folderPath,
-                    dataPath = dataPath
+                    dataPath = dataPath,
+                    trackNumber = trackNumber
                 )
             }
         }
