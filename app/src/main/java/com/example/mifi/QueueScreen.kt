@@ -20,12 +20,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import com.example.mifi.ui.theme.MiFiTheme
 
-private data class QueueEntry(val index: Int, val item: MediaItem)
+data class QueueEntry(val index: Int, val item: MediaItem)
 
 private fun buildQueue(controller: MediaController): List<QueueEntry> {
     val timeline = controller.currentTimeline
@@ -53,8 +55,33 @@ fun QueueScreen(
     onDismiss: () -> Unit
 ) {
     val queue = remember(ui.revision) { buildQueue(controller) }
-    val backgroundImage = ui.art
+    QueueScreenContent(
+        mediaItem = ui.mediaItem,
+        art = ui.art,
+        queue = queue,
+        dominantColor = dominantColor,
+        onDismiss = onDismiss,
+        onItemClick = { index ->
+            controller.seekToDefaultPosition(index)
+            controller.play()
+            onDismiss()
+        },
+        onRemoveItem = { index ->
+            controller.removeMediaItem(index)
+        }
+    )
+}
 
+@Composable
+fun QueueScreenContent(
+    mediaItem: MediaItem?,
+    art: androidx.compose.ui.graphics.ImageBitmap?,
+    queue: List<QueueEntry>,
+    dominantColor: Color,
+    onDismiss: () -> Unit,
+    onItemClick: (Int) -> Unit,
+    onRemoveItem: (Int) -> Unit
+) {
     BackHandler(onBack = onDismiss)
 
     Dialog(
@@ -63,10 +90,9 @@ fun QueueScreen(
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Fondo: carátula ampliada y difuminada adaptada al estilo de NowPlayingScreen
-                backgroundImage?.let { art ->
+                art?.let { backgroundImage ->
                     Image(
-                        bitmap = art,
+                        bitmap = backgroundImage,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -91,7 +117,6 @@ fun QueueScreen(
                         .fillMaxSize()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    // Cabecera
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -128,7 +153,7 @@ fun QueueScreen(
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(MaterialTheme.colorScheme.surfaceVariant)
                                     ) {
-                                        ui.art?.let {
+                                        art?.let {
                                             Image(
                                                 bitmap = it,
                                                 contentDescription = null,
@@ -140,14 +165,14 @@ fun QueueScreen(
                                 },
                                 headlineContent = {
                                     Text(
-                                        ui.mediaItem?.mediaMetadata?.title?.toString().orEmpty(),
+                                        mediaItem?.mediaMetadata?.title?.toString().orEmpty(),
                                         maxLines = 1,
                                         style = MaterialTheme.typography.bodyLarge
                                     )
                                 },
                                 supportingContent = {
                                     Text(
-                                        ui.mediaItem?.mediaMetadata?.artist?.toString().orEmpty(),
+                                        mediaItem?.mediaMetadata?.artist?.toString().orEmpty(),
                                         maxLines = 1,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -184,9 +209,7 @@ fun QueueScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
-                                        controller.seekToDefaultPosition(entry.index)
-                                        controller.play()
-                                        onDismiss()
+                                        onItemClick(entry.index)
                                     },
                                 headlineContent = {
                                     Text(entry.item.mediaMetadata.title?.toString().orEmpty(), maxLines = 1)
@@ -195,7 +218,7 @@ fun QueueScreen(
                                     Text(entry.item.mediaMetadata.artist?.toString().orEmpty(), maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 },
                                 trailingContent = {
-                                    IconButton(onClick = { controller.removeMediaItem(entry.index) }) {
+                                    IconButton(onClick = { onRemoveItem(entry.index) }) {
                                         Icon(PlayerIcons.Close, contentDescription = "Quitar de la cola")
                                     }
                                 },
@@ -206,5 +229,28 @@ fun QueueScreen(
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun QueueScreenPreview() {
+    MiFiTheme {
+        val sampleSong1 = Song(1L, "Bohemian Rhapsody", "Queen", "A Night at the Opera", 354000L, null, android.net.Uri.EMPTY).toMediaItem()
+        val sampleSong2 = Song(2L, "Stairway to Heaven", "Led Zeppelin", "Led Zeppelin IV", 482000L, null, android.net.Uri.EMPTY).toMediaItem()
+        val sampleSong3 = Song(3L, "Hotel California", "Eagles", "Hotel California", 391000L, null, android.net.Uri.EMPTY).toMediaItem()
+        val sampleQueue = listOf(
+            QueueEntry(0, sampleSong2),
+            QueueEntry(1, sampleSong3)
+        )
+        QueueScreenContent(
+            mediaItem = sampleSong1,
+            art = null,
+            queue = sampleQueue,
+            dominantColor = MaterialTheme.colorScheme.primary,
+            onDismiss = {},
+            onItemClick = {},
+            onRemoveItem = {}
+        )
     }
 }

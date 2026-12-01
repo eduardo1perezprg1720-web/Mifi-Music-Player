@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -37,17 +38,22 @@ import androidx.media3.session.SessionToken
 import kotlinx.coroutines.launch
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.media3.common.Player
+import com.example.mifi.ui.theme.MiFiTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen() {
     val context = LocalContext.current
-    val version = remember { appVersion(context) }
+    val isInspection = LocalInspectionMode.current
+    val version = remember { if (isInspection) "2.5.0" else appVersion(context) }
     LaunchedEffect(Unit) {
-        FavoritesManager.init(context)
-        PlaylistManager.init(context)
-        ArtistImageManager.init(context)
+        if (!isInspection) {
+            FavoritesManager.init(context)
+            PlaylistManager.init(context)
+            ArtistImageManager.init(context)
+        }
     }
 
     var showPlayer by remember { mutableStateOf(false) }
@@ -104,7 +110,7 @@ fun LibraryScreen() {
 
     var hasPermission by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, audioPermission) ==
+            isInspection || ContextCompat.checkSelfPermission(context, audioPermission) ==
                     PackageManager.PERMISSION_GRANTED
         )
     }
@@ -159,20 +165,24 @@ fun LibraryScreen() {
     ) { }
 
     DisposableEffect(context) {
-        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
-        future.addListener(
-            { controller = runCatching { future.get() }.getOrNull() },
-            ContextCompat.getMainExecutor(context)
-        )
-        onDispose {
-            MediaController.releaseFuture(future)
-            controller = null
+        if (isInspection) {
+            onDispose {}
+        } else {
+            val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+            val future = MediaController.Builder(context, token).buildAsync()
+            future.addListener(
+                { controller = runCatching { future.get() }.getOrNull() },
+                ContextCompat.getMainExecutor(context)
+            )
+            onDispose {
+                MediaController.releaseFuture(future)
+                controller = null
+            }
         }
     }
 
     LaunchedEffect(hasPermission) {
-        if (hasPermission) {
+        if (hasPermission && !isInspection) {
             songs = MusicRepository(context).loadSongs()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(
@@ -352,3 +362,11 @@ internal fun appVersion(context: Context): String = runCatching {
     }
     info.versionName ?: "?"
 }.getOrDefault("?")
+
+@Preview(showBackground = true)
+@Composable
+fun LibraryScreenPreview() {
+    MiFiTheme {
+        LibraryScreen()
+    }
+}
