@@ -6,7 +6,6 @@ import android.app.RecoverableSecurityException
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.provider.MediaStore
@@ -48,12 +47,40 @@ fun LibraryScreen() {
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
     val version = remember { if (isInspection) "2.5.0" else appVersion(context) }
+    var updateDialogInfo by remember { mutableStateOf<Pair<String, String>?>(null) }
+
     LaunchedEffect(Unit) {
         if (!isInspection) {
             FavoritesManager.init(context)
             PlaylistManager.init(context)
             ArtistImageManager.init(context)
+
+            UpdateChecker.checkForUpdate(context, version) { newVersion, url ->
+                updateDialogInfo = newVersion to url
+            }
         }
+    }
+
+    if (updateDialogInfo != null) {
+        val (newVer, url) = updateDialogInfo!!
+        AlertDialog(
+            onDismissRequest = { updateDialogInfo = null },
+            title = { Text("¡Nueva versión disponible! (v$newVer)") },
+            text = { Text("Hay una nueva actualización de MiFi publicada en GitHub. ¿Deseas descargarla ahora?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    UpdateChecker.downloadAndInstall(context, url)
+                    updateDialogInfo = null
+                }) {
+                    Text("Descargar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { updateDialogInfo = null }) {
+                    Text("Más tarde")
+                }
+            }
+        )
     }
 
     var showPlayer by remember { mutableStateOf(false) }

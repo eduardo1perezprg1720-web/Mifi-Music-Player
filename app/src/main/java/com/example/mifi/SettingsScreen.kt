@@ -27,6 +27,16 @@ fun SettingsScreen(onClose: () -> Unit) {
     val version = remember { appVersion(context) }
     val outputDevice by PlaybackInfo.outputDevice.collectAsState()
 
+    var showSleepTimer by remember { mutableStateOf(false) }
+    if (showSleepTimer) {
+        SleepTimerDialog(player = null, onDismiss = { showSleepTimer = false })
+    }
+
+    var showCrossfade by remember { mutableStateOf(false) }
+    if (showCrossfade) {
+        CrossfadeDialog(onDismiss = { showCrossfade = false })
+    }
+
     BackHandler(enabled = destination == SettingsDestination.Main) {
         onClose()
     }
@@ -93,6 +103,47 @@ fun SettingsScreen(onClose: () -> Unit) {
                                 HorizontalDivider()
 
                                 ListItem(
+                                    modifier = Modifier.clickable { showSleepTimer = true },
+                                    leadingContent = {
+                                        Icon(
+                                            PlayerIcons.Timer,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    },
+                                    headlineContent = { Text("Temporizador de apagado") },
+                                    supportingContent = {
+                                        val isTimerActive by SleepTimerManager.isActive.collectAsState()
+                                        val remainingMs by SleepTimerManager.remainingMs.collectAsState()
+                                        val stopAtEnd by SleepTimerManager.stopAtEndOfSong.collectAsState()
+                                        val text = when {
+                                            stopAtEnd -> "Al finalizar canción actual"
+                                            isTimerActive -> "Quedan ${formatTime(remainingMs)}"
+                                            else -> "Desactivado"
+                                        }
+                                        Text(text)
+                                    }
+                                )
+                                HorizontalDivider()
+
+                                ListItem(
+                                    modifier = Modifier.clickable { showCrossfade = true },
+                                    leadingContent = {
+                                        Icon(
+                                            PlayerIcons.Shuffle,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    },
+                                    headlineContent = { Text("Transición de audio (Crossfade)") },
+                                    supportingContent = {
+                                        val durationSec by CrossfadeManager.durationSec.collectAsState()
+                                        Text(if (durationSec == 0) "Desactivado" else "$durationSec segundos")
+                                    }
+                                )
+                                HorizontalDivider()
+
+                                ListItem(
                                     leadingContent = {
                                         Icon(
                                             PlayerIcons.Queue,
@@ -129,6 +180,48 @@ fun SettingsScreen(onClose: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+fun CrossfadeDialog(onDismiss: () -> Unit) {
+    val durationSec by CrossfadeManager.durationSec.collectAsState()
+    val options = listOf(0, 3, 5, 8, 10, 12)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Transición entre canciones (Crossfade)") },
+        text = {
+            Column {
+                Text("Selecciona la duración de la transición:")
+                Spacer(Modifier.height(12.dp))
+                options.forEach { sec ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                CrossfadeManager.setDuration(sec)
+                                onDismiss()
+                            }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = sec == durationSec,
+                            onClick = {
+                                CrossfadeManager.setDuration(sec)
+                                onDismiss()
+                            }
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(if (sec == 0) "Desactivado (Sin fundido)" else "$sec segundos")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Cerrar") }
+        }
+    )
 }
 
 @Composable

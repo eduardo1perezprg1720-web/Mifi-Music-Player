@@ -37,8 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -46,19 +44,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import androidx.palette.graphics.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-
-
 
 @Composable
 fun WaveformSlider(
@@ -112,7 +108,6 @@ fun WaveformSlider(
             // 3. Indicador de reproducción (Thumb con halo radiante y anillo blanco)
             val thumbRadius = 9.dp.toPx()
 
-            // Halo luminoso de color dominante
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -127,14 +122,12 @@ fun WaveformSlider(
                 center = Offset(activeWidth, centerY)
             )
 
-            // Anillo exterior blanco brillante
             drawCircle(
                 color = Color.White,
                 radius = thumbRadius,
                 center = Offset(activeWidth, centerY)
             )
 
-            // Centro con el color dominante de la carátula
             drawCircle(
                 color = dominantColor,
                 radius = thumbRadius * 0.7f,
@@ -190,7 +183,6 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
         QueueScreen(controller, ui, dominantColor = dominantColor, onDismiss = { showQueue = false })
     }
 
-    // Deslizar hacia abajo para cerrar
     val offsetY = remember { Animatable(0f) }
     val swipeOffsetX = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -231,7 +223,7 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                         )
                     }
             ) {
-                // Fondo: carátula ampliada y difuminada con transición suave Crossfade
+                // Fondo difuminado
                 Crossfade(
                     targetState = backgroundImage,
                     animationSpec = tween(durationMillis = 400),
@@ -260,349 +252,561 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                     }
                 }
 
-                Column(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 24.dp, vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    contentAlignment = Alignment.Center
                 ) {
-                    // Apple-style top grabber handle pill centered
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp, bottom = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(36.dp)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.5f))
-                        )
-                    }
+                    val isLandscape = maxWidth > maxHeight
 
-                    // Cabecera
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "Reproduciendo",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White.copy(alpha = 0.9f)
-                        )
-                    }
-
-                    // Carátula grande con deslice y toque para alternar letras
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val side = minOf(maxWidth, maxHeight)
-                        Box(
+                    if (isLandscape) {
+                        // ==========================================
+                        // DISEÑO HORIZONTAL (Dos columnas: Móvil o Tablet)
+                        // ==========================================
+                        Row(
                             modifier = Modifier
-                                .size(side)
-                                .offset { IntOffset(swipeOffsetX.value.roundToInt(), 0) }
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .pointerInput(Unit) {
-                                    detectTapGestures(
-                                        onTap = { showLyrics = !showLyrics }
-                                    )
-                                }
-                                .pointerInput(Unit) {
-                                    detectHorizontalDragGestures(
-                                        onHorizontalDrag = { change, dragAmount ->
-                                            change.consume()
-                                            scope.launch {
-                                                swipeOffsetX.snapTo(
-                                                    (swipeOffsetX.value + dragAmount).coerceIn(-350f, 350f)
-                                                )
-                                            }
-                                        },
-                                        onDragEnd = {
-                                            scope.launch {
-                                                val currentOffset = swipeOffsetX.value
-                                                if (currentOffset < -100f) {
-                                                    controller.seekToNext()
-                                                } else if (currentOffset > 100f) {
-                                                    controller.seekToPrevious()
-                                                }
-                                                swipeOffsetX.animateTo(
-                                                    targetValue = 0f,
-                                                    animationSpec = spring(
-                                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                        stiffness = Spring.StiffnessLow
-                                                    )
-                                                )
-                                            }
-                                        },
-                                        onDragCancel = {
-                                            scope.launch {
-                                                swipeOffsetX.animateTo(
-                                                    targetValue = 0f,
-                                                    animationSpec = spring(
-                                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                        stiffness = Spring.StiffnessLow
-                                                    )
-                                                )
-                                            }
-                                        }
-                                    )
-                                }
+                                .fillMaxSize()
+                                .padding(horizontal = 24.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(32.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (!showLyrics) {
-                                Crossfade(
-                                    targetState = ui.art,
-                                    animationSpec = tween(durationMillis = 400),
-                                    label = "MainArtCrossfade"
-                                ) { art ->
-                                    if (art != null) {
-                                        Image(
-                                            bitmap = art,
-                                            contentDescription = "Carátula",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
+                            // Columna Izquierda: Carátula / Letras
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(0.80f)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .pointerInput(Unit) {
+                                        detectTapGestures(onTap = { showLyrics = !showLyrics })
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!showLyrics) {
+                                    Crossfade(
+                                        targetState = ui.art,
+                                        animationSpec = tween(durationMillis = 400),
+                                        label = "TabletArtCrossfade"
+                                    ) { art ->
+                                        if (art != null) {
+                                            Image(
+                                                bitmap = art,
+                                                contentDescription = "Carátula",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(16.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color.Black.copy(alpha = 0.55f)
+                                    ) {
+                                        Text(
+                                            "Toca para ver letra",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                } else {
+                                    LyricsView(
+                                        lyricsResult = lyricsResult,
+                                        isLoading = isLoadingLyrics,
+                                        positionMs = ui.positionMs,
+                                        dominantColor = dominantColor,
+                                        onSeekTo = { timeMs -> controller.seekTo(timeMs) }
+                                    )
+                                }
+                            }
+
+                            // Columna Derecha: Controles, Metadatos y Sliders
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(0.85f),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                                horizontalAlignment = Alignment.Start
+                            ) {
+                                Column {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "Reproduciendo",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = Color.White.copy(alpha = 0.9f)
+                                        )
+                                        IconButton(
+                                            onClick = { currentId?.let { FavoritesManager.toggle(it) } },
+                                            enabled = currentId != null
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
+                                                contentDescription = null,
+                                                tint = if (isFavorite) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        metadata?.title?.toString().orEmpty(),
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        maxLines = 2
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        metadata?.artist?.toString().orEmpty(),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        metadata?.albumTitle?.toString().orEmpty(),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+
+                                if (audioSource.isNotEmpty()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = dominantColor.copy(alpha = 0.2f),
+                                        border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f))
+                                    ) {
+                                        Text(
+                                            text = "$audioSource · $outputDevice",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = dominantColor,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            maxLines = 1
                                         )
                                     }
                                 }
-                                // Indicador sutil de toque para ver letra
-                                Surface(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(12.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color.Black.copy(alpha = 0.55f)
-                                ) {
-                                    Text(
-                                        "Letra",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+
+                                Column {
+                                    val maxValue = ui.durationMs.coerceAtLeast(1L).toFloat()
+                                    WaveformSlider(
+                                        value = if (isSeeking) seekValue else ui.positionMs.toFloat(),
+                                        onValueChange = {
+                                            isSeeking = true
+                                            seekValue = it
+                                        },
+                                        onValueChangeFinished = {
+                                            controller.seekTo(seekValue.toLong())
+                                            ui.positionMs = seekValue.toLong()
+                                            isSeeking = false
+                                        },
+                                        valueRange = 0f..maxValue,
+                                        dominantColor = dominantColor
                                     )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs), style = MaterialTheme.typography.labelMedium)
+                                        Text(formatTime(ui.durationMs), style = MaterialTheme.typography.labelMedium)
+                                    }
+
+                                    Spacer(Modifier.height(20.dp))
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            onClick = { controller.shuffleModeEnabled = !ui.shuffle },
+                                            shape = CircleShape,
+                                            color = if (ui.shuffle) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                            modifier = Modifier.size(52.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(PlayerIcons.Shuffle, contentDescription = null, tint = if (ui.shuffle) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                                            }
+                                        }
+
+                                        Surface(
+                                            onClick = { controller.seekToPrevious() },
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(60.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(PlayerIcons.SkipPrevious, contentDescription = null, modifier = Modifier.size(28.dp))
+                                            }
+                                        }
+
+                                        Surface(
+                                            onClick = { if (ui.isPlaying) controller.pause() else controller.play() },
+                                            shape = CircleShape,
+                                            color = dominantColor.copy(alpha = 0.90f),
+                                            modifier = Modifier.size(76.dp),
+                                            shadowElevation = 8.dp
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = if (ui.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
+                                                    contentDescription = null,
+                                                    tint = if (dominantColor.luminance() > 0.5f) Color.Black else Color.White,
+                                                    modifier = Modifier.size(38.dp)
+                                                )
+                                            }
+                                        }
+
+                                        Surface(
+                                            onClick = { controller.seekToNext() },
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(60.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(PlayerIcons.SkipNext, contentDescription = null, modifier = Modifier.size(28.dp))
+                                            }
+                                        }
+
+                                        Surface(
+                                            onClick = {
+                                                controller.repeatMode = when (ui.repeatMode) {
+                                                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                                                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                                    else -> Player.REPEAT_MODE_OFF
+                                                }
+                                            },
+                                            shape = CircleShape,
+                                            color = if (ui.repeatMode != Player.REPEAT_MODE_OFF) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                            modifier = Modifier.size(52.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = if (ui.repeatMode == Player.REPEAT_MODE_ONE) PlayerIcons.RepeatOne else PlayerIcons.Repeat,
+                                                    contentDescription = null,
+                                                    tint = if (ui.repeatMode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else dominantColor,
+                                                    modifier = Modifier.size(24.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
-                            } else {
-                                LyricsView(
-                                    lyricsResult = lyricsResult,
-                                    isLoading = isLoadingLyrics,
-                                    positionMs = ui.positionMs,
-                                    dominantColor = dominantColor,
-                                    onSeekTo = { timeMs -> controller.seekTo(timeMs) }
-                                )
                             }
                         }
-                    }
-
-                    // Botón de favorito centrado encima del título
-                    IconButton(
-                        onClick = { currentId?.let { FavoritesManager.toggle(it) } },
-                        enabled = currentId != null,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
-                            contentDescription = if (isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
-                            tint = if (isFavorite) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(2.dp))
-
-                    // Título, artista y álbum
-                    Text(
-                        metadata?.title?.toString().orEmpty(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        maxLines = 2,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        metadata?.artist?.toString().orEmpty(),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        metadata?.albumTitle?.toString().orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center
-                    )
-
-                    // Badge de Calidad de Audio y Dispositivo
-                    if (audioSource.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = dominantColor.copy(alpha = 0.2f),
-                            border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f))
+                    } else {
+                        // ==========================================
+                        // DISEÑO ESTÁNDAR PARA MÓVILES (Vertical)
+                        // ==========================================
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(36.dp)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color.White.copy(alpha = 0.5f))
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "Reproduciendo",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White.copy(alpha = 0.9f)
+                                )
+                            }
+
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val side = minOf(maxWidth, maxHeight)
+                                Box(
+                                    modifier = Modifier
+                                        .size(side)
+                                        .offset { IntOffset(swipeOffsetX.value.roundToInt(), 0) }
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .pointerInput(Unit) {
+                                            detectTapGestures(onTap = { showLyrics = !showLyrics })
+                                        }
+                                        .pointerInput(Unit) {
+                                            detectHorizontalDragGestures(
+                                                onHorizontalDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    scope.launch {
+                                                        swipeOffsetX.snapTo(
+                                                            (swipeOffsetX.value + dragAmount).coerceIn(-350f, 350f)
+                                                        )
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    scope.launch {
+                                                        val currentOffset = swipeOffsetX.value
+                                                        if (currentOffset < -100f) {
+                                                            controller.seekToNext()
+                                                        } else if (currentOffset > 100f) {
+                                                            controller.seekToPrevious()
+                                                        }
+                                                        swipeOffsetX.animateTo(
+                                                            targetValue = 0f,
+                                                            animationSpec = spring(
+                                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                                stiffness = Spring.StiffnessLow
+                                                            )
+                                                        )
+                                                    }
+                                                },
+                                                onDragCancel = {
+                                                    scope.launch {
+                                                        swipeOffsetX.animateTo(
+                                                            targetValue = 0f,
+                                                            animationSpec = spring(
+                                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                                stiffness = Spring.StiffnessLow
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+                                ) {
+                                    if (!showLyrics) {
+                                        Crossfade(
+                                            targetState = ui.art,
+                                            animationSpec = tween(durationMillis = 400),
+                                            label = "MainArtCrossfade"
+                                        ) { art ->
+                                            if (art != null) {
+                                                Image(
+                                                    bitmap = art,
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(12.dp),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = Color.Black.copy(alpha = 0.55f)
+                                        ) {
+                                            Text(
+                                                "Letra",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    } else {
+                                        LyricsView(
+                                            lyricsResult = lyricsResult,
+                                            isLoading = isLoadingLyrics,
+                                            positionMs = ui.positionMs,
+                                            dominantColor = dominantColor,
+                                            onSeekTo = { timeMs -> controller.seekTo(timeMs) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            IconButton(
+                                onClick = { currentId?.let { FavoritesManager.toggle(it) } },
+                                enabled = currentId != null,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
+                                    contentDescription = null,
+                                    tint = if (isFavorite) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(Modifier.height(2.dp))
+
                             Text(
-                                text = "$audioSource · $outputDevice",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = dominantColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                metadata?.title?.toString().orEmpty(),
+                                style = MaterialTheme.typography.headlineSmall,
                                 maxLines = 1,
                                 textAlign = TextAlign.Center
                             )
-                        }
-                    }
+                            Text(
+                                metadata?.artist?.toString().orEmpty(),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                metadata?.albumTitle?.toString().orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                textAlign = TextAlign.Center
+                            )
 
-                    Spacer(Modifier.height(12.dp))
-
-                    // Progreso limpio con indicador de halo y color adaptativo
-                    val maxValue = ui.durationMs.coerceAtLeast(1L).toFloat()
-                    WaveformSlider(
-                        value = if (isSeeking) seekValue else ui.positionMs.toFloat(),
-                        onValueChange = {
-                            isSeeking = true
-                            seekValue = it
-                        },
-                        onValueChangeFinished = {
-                            controller.seekTo(seekValue.toLong())
-                            ui.positionMs = seekValue.toLong()
-                            isSeeking = false
-                        },
-                        valueRange = 0f..maxValue,
-                        dominantColor = dominantColor
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        Text(formatTime(ui.durationMs), style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    // Controles con botones circulares estilizados
-                    Row(
-                        modifier = Modifier.padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            onClick = { controller.seekToPrevious() },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                            modifier = Modifier.size(60.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    PlayerIcons.SkipPrevious,
-                                    contentDescription = "Anterior",
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                        Surface(
-                            onClick = { if (ui.isPlaying) controller.pause() else controller.play() },
-                            shape = CircleShape,
-                            color = dominantColor.copy(alpha = 0.90f),
-                            modifier = Modifier.size(76.dp),
-                            shadowElevation = 8.dp
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (ui.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                                    contentDescription = if (ui.isPlaying) "Pausa" else "Reproducir",
-                                    tint = if (dominantColor.luminance() > 0.5f) Color.Black else Color.White,
-                                    modifier = Modifier.size(38.dp)
-                                )
-                            }
-                        }
-                        Surface(
-                            onClick = { controller.seekToNext() },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                            modifier = Modifier.size(60.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    PlayerIcons.SkipNext,
-                                    contentDescription = "Siguiente",
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Aleatorio, repetir y cola en la fila inferior con estilo circular consistente
-                    Row(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(32.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val inactive = MaterialTheme.colorScheme.onSurfaceVariant
-
-                        // Shuffle
-                        Surface(
-                            onClick = { controller.shuffleModeEnabled = !ui.shuffle },
-                            shape = CircleShape,
-                            color = if (ui.shuffle) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    PlayerIcons.Shuffle,
-                                    contentDescription = "Aleatorio",
-                                    tint = if (ui.shuffle) dominantColor else inactive,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-
-                        // Repeat
-                        Surface(
-                            onClick = {
-                                controller.repeatMode = when (ui.repeatMode) {
-                                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                                    else -> Player.REPEAT_MODE_OFF
+                            if (audioSource.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = dominantColor.copy(alpha = 0.2f),
+                                    border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f))
+                                ) {
+                                    Text(
+                                        text = "$audioSource · $outputDevice",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = dominantColor,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center
+                                    )
                                 }
-                            },
-                            shape = CircleShape,
-                            color = if (ui.repeatMode != Player.REPEAT_MODE_OFF) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (ui.repeatMode == Player.REPEAT_MODE_ONE) PlayerIcons.RepeatOne else PlayerIcons.Repeat,
-                                    contentDescription = "Repetir",
-                                    tint = if (ui.repeatMode == Player.REPEAT_MODE_OFF) inactive else dominantColor,
-                                    modifier = Modifier.size(22.dp)
-                                )
                             }
-                        }
 
-                        // Queue
-                        Surface(
-                            onClick = { showQueue = true },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    PlayerIcons.Queue,
-                                    contentDescription = "Cola de reproducción",
-                                    tint = inactive,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                            Spacer(Modifier.height(8.dp))
+
+                            val maxValue = ui.durationMs.coerceAtLeast(1L).toFloat()
+                            WaveformSlider(
+                                value = if (isSeeking) seekValue else ui.positionMs.toFloat(),
+                                onValueChange = {
+                                    isSeeking = true
+                                    seekValue = it
+                                },
+                                onValueChangeFinished = {
+                                    controller.seekTo(seekValue.toLong())
+                                    ui.positionMs = seekValue.toLong()
+                                    isSeeking = false
+                                },
+                                valueRange = 0f..maxValue,
+                                dominantColor = dominantColor
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs), style = MaterialTheme.typography.labelMedium)
+                                Text(formatTime(ui.durationMs), style = MaterialTheme.typography.labelMedium)
+                            }
+
+                            Row(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    onClick = { controller.seekToPrevious() },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(56.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(PlayerIcons.SkipPrevious, contentDescription = null, modifier = Modifier.size(26.dp))
+                                    }
+                                }
+                                Surface(
+                                    onClick = { if (ui.isPlaying) controller.pause() else controller.play() },
+                                    shape = CircleShape,
+                                    color = dominantColor.copy(alpha = 0.90f),
+                                    modifier = Modifier.size(70.dp),
+                                    shadowElevation = 8.dp
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (ui.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
+                                            contentDescription = null,
+                                            tint = if (dominantColor.luminance() > 0.5f) Color.Black else Color.White,
+                                            modifier = Modifier.size(34.dp)
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { controller.seekToNext() },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(56.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(PlayerIcons.SkipNext, contentDescription = null, modifier = Modifier.size(26.dp))
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(32.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val inactive = MaterialTheme.colorScheme.onSurfaceVariant
+                                Surface(
+                                    onClick = { controller.shuffleModeEnabled = !ui.shuffle },
+                                    shape = CircleShape,
+                                    color = if (ui.shuffle) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(PlayerIcons.Shuffle, contentDescription = null, tint = if (ui.shuffle) dominantColor else inactive, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                                Surface(
+                                    onClick = {
+                                        controller.repeatMode = when (ui.repeatMode) {
+                                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                            else -> Player.REPEAT_MODE_OFF
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    color = if (ui.repeatMode != Player.REPEAT_MODE_OFF) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (ui.repeatMode == Player.REPEAT_MODE_ONE) PlayerIcons.RepeatOne else PlayerIcons.Repeat,
+                                            contentDescription = null,
+                                            tint = if (ui.repeatMode == Player.REPEAT_MODE_OFF) inactive else dominantColor,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { showQueue = true },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(PlayerIcons.Queue, contentDescription = null, tint = inactive, modifier = Modifier.size(20.dp))
+                                    }
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
@@ -621,7 +825,6 @@ private fun LyricsView(
     val onSurface = MaterialTheme.colorScheme.onSurface
     val onSurfaceMuted = MaterialTheme.colorScheme.onSurfaceVariant
 
-    // Garantizar alto contraste entre la línea activa y el fondo del tema
     val activeColor = remember(dominantColor, surfaceColor) {
         val domLuminance = dominantColor.luminance()
         val bgLuminance = surfaceColor.luminance()
@@ -651,13 +854,13 @@ private fun LyricsView(
                     modifier = Modifier.padding(16.dp)
                 ) {
                     Text(
-                        "Sin letra disponible",
+                        "Sin letra sincronizada",
                         style = MaterialTheme.typography.titleMedium,
                         color = onSurface
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Coloca un archivo .lrc en la misma carpeta o asegúrate de que la canción tenga la letra incrustada.",
+                        "Coloca un archivo .lrc o asegúrate de que la canción tenga la letra incrustada.",
                         style = MaterialTheme.typography.bodySmall,
                         color = onSurfaceMuted,
                         textAlign = TextAlign.Center
@@ -674,7 +877,7 @@ private fun LyricsView(
                     items(lyricsResult.lines) { line ->
                         Text(
                             text = line.text,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = onSurface,
                             textAlign = TextAlign.Center
                         )
@@ -705,7 +908,7 @@ private fun LyricsView(
                 ) {
                     itemsIndexed(lines, key = { i, line -> "${line.timeMs}_$i" }) { index, line ->
                         val isActive = index == activeIndex
-                        
+
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -726,6 +929,45 @@ private fun LyricsView(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Preview(
+    name = "Tablet Landscape Player Preview",
+    device = "spec:width=1280dp,height=800dp,dpi=240",
+    showBackground = true
+)
+@Composable
+fun NowPlayingTabletPreview() {
+    com.example.mifi.ui.theme.MiFiTheme(darkTheme = true) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "MiFi Tablet Player Layout Optimized",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "Modo de dos columnas activado para pantallas grandes (Tablets / Foldables)",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.Gray
+                    )
                 }
             }
         }

@@ -35,7 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
-enum class LibraryTab { CANCIONES, ALBUMES, ARTISTAS, CARPETAS, FAVORITOS, PLAYLIST }
+enum class LibraryTab { CANCIONES, ALBUMES, ARTISTAS, CARPETAS, FAVORITOS, PLAYLIST, HISTORIAL }
 
 private sealed class LibraryDestination {
     object Tabs : LibraryDestination()
@@ -226,6 +226,17 @@ fun LibraryContent(
                     onAddToEnd = onAddToEnd
                 )
             }
+            LibraryTab.HISTORIAL -> {
+                HistorySection(
+                    songs = songs,
+                    favorites = favorites,
+                    currentPlayingId = currentPlayingId,
+                    onPlaySongs = onPlaySongs,
+                    onAddNext = onAddNext,
+                    onAddToEnd = onAddToEnd,
+                    onDelete = onDelete
+                )
+            }
         }
     }
 }
@@ -378,9 +389,18 @@ private fun SongRow(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
+    var showTagEditor by remember { mutableStateOf(false) }
 
     if (showAddToPlaylist) {
         AddToPlaylistDialog(songId = song.id, onDismiss = { showAddToPlaylist = false })
+    }
+
+    if (showTagEditor) {
+        TagEditorDialog(
+            song = song,
+            onDismiss = { showTagEditor = false },
+            onSongUpdated = { onDelete() }
+        )
     }
 
     ListItem(
@@ -430,6 +450,10 @@ private fun SongRow(
                         DropdownMenuItem(
                             text = { Text("Añadir a lista de reproducción") },
                             onClick = { showAddToPlaylist = true; menuExpanded = false }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Editar información") },
+                            onClick = { showTagEditor = true; menuExpanded = false }
                         )
                         DropdownMenuItem(
                             text = { Text("Reproducir a continuación") },
@@ -988,6 +1012,66 @@ private fun DetailScreen(
 }
 
 @Composable
+private fun HistorySection(
+    songs: List<Song>,
+    favorites: Set<Long>,
+    currentPlayingId: Long?,
+    onPlaySongs: (List<Song>, Int) -> Unit,
+    onAddNext: (Song) -> Unit,
+    onAddToEnd: (Song) -> Unit,
+    onDelete: (Song) -> Unit
+) {
+    val recentIds by ListeningHistoryManager.recentSongIds.collectAsState()
+    val recentSongs = remember(recentIds, songs) {
+        recentIds.mapNotNull { id -> songs.firstOrNull { it.id == id } }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Escuchadas recientemente",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            if (recentSongs.isNotEmpty()) {
+                TextButton(onClick = { ListeningHistoryManager.clearHistory() }) {
+                    Text("Borrar historial")
+                }
+            }
+        }
+        HorizontalDivider()
+
+        if (recentSongs.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "Aún no tienes historial de reproducción.\nLas canciones que escuches aparecerán aquí.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            SongList(
+                songs = recentSongs,
+                favorites = favorites,
+                currentPlayingId = currentPlayingId,
+                onClick = { index -> onPlaySongs(recentSongs, index) },
+                onAddNext = onAddNext,
+                onAddToEnd = onAddToEnd,
+                onDelete = onDelete
+            )
+        }
+    }
+}
+
+@Composable
 private fun LibraryTabRow(selectedTab: LibraryTab, onTabSelected: (LibraryTab) -> Unit) {
     val tabs = listOf(
         LibraryTab.CANCIONES to "Canciones",
@@ -995,7 +1079,8 @@ private fun LibraryTabRow(selectedTab: LibraryTab, onTabSelected: (LibraryTab) -
         LibraryTab.ARTISTAS to "Artistas",
         LibraryTab.CARPETAS to "Carpetas",
         LibraryTab.FAVORITOS to "Favoritos",
-        LibraryTab.PLAYLIST to "Playlist"
+        LibraryTab.PLAYLIST to "Playlist",
+        LibraryTab.HISTORIAL to "Historial"
     )
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
