@@ -15,8 +15,8 @@ android {
         applicationId = "com.example.mifi"
         minSdk = 29
         targetSdk = 37
-        versionCode = 37 // Proxima version 32
-        versionName = "2.6.0" // Proxima version 2.0.0
+        versionCode = 37 // Proxima version 38
+        versionName = "2.6.2" // Proxima version 2
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -6,7 +6,6 @@ import android.app.RecoverableSecurityException
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.provider.MediaStore
