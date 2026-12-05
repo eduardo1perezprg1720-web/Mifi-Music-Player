@@ -74,6 +74,10 @@ fun LibraryContent(
     var destination by remember { mutableStateOf<LibraryDestination>(LibraryDestination.Tabs) }
     val favorites by FavoritesManager.ids.collectAsState()
 
+    LaunchedEffect(selectedTab) {
+        destination = LibraryDestination.Tabs
+    }
+
     LaunchedEffect(destination) {
         onDetailActiveChanged(destination != LibraryDestination.Tabs)
     }
