@@ -1,6 +1,8 @@
 package com.example.mifi
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +33,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.tooling.preview.Preview
+import com.example.mifi.ui.theme.MiFiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -56,7 +61,6 @@ fun LibraryContent(
     modifier: Modifier = Modifier,
     songs: List<Song>,
     selectedTab: LibraryTab,
-    onTabSelected: (LibraryTab) -> Unit,
     currentPlayingId: Long?,
     query: String,
     sortOption: SongSortOption,
@@ -138,9 +142,7 @@ fun LibraryContent(
         LibraryDestination.Tabs -> Unit
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        LibraryTabRow(selectedTab = selectedTab, onTabSelected = onTabSelected)
-
+    Box(modifier = modifier.fillMaxSize()) {
         val q = query.trim()
 
         when (selectedTab) {
@@ -1071,22 +1073,34 @@ private fun HistorySection(
     }
 }
 
+private data class LibraryTabItem(
+    val tab: LibraryTab,
+    val label: String,
+    val icon: ImageVector
+)
+
 @Composable
-private fun LibraryTabRow(selectedTab: LibraryTab, onTabSelected: (LibraryTab) -> Unit) {
-    val tabs = listOf(
-        LibraryTab.CANCIONES to "Canciones",
-        LibraryTab.ALBUMES to "Álbumes",
-        LibraryTab.ARTISTAS to "Artistas",
-        LibraryTab.CARPETAS to "Carpetas",
-        LibraryTab.FAVORITOS to "Favoritos",
-        LibraryTab.PLAYLIST to "Playlist",
-        LibraryTab.HISTORIAL to "Historial"
-    )
+fun LibraryTabRow(
+    selectedTab: LibraryTab,
+    onTabSelected: (LibraryTab) -> Unit,
+    onClose: () -> Unit = {}
+) {
+    val tabs = remember {
+        listOf(
+            LibraryTabItem(LibraryTab.CANCIONES, "Canciones", PlayerIcons.MusicNote),
+            LibraryTabItem(LibraryTab.ALBUMES, "Álbum", PlayerIcons.Album),
+            LibraryTabItem(LibraryTab.ARTISTAS, "Artista", PlayerIcons.Artist),
+            LibraryTabItem(LibraryTab.CARPETAS, "Carpetas", PlayerIcons.Folder),
+            LibraryTabItem(LibraryTab.FAVORITOS, "Favoritos", PlayerIcons.Favorite),
+            LibraryTabItem(LibraryTab.PLAYLIST, "Playlist", PlayerIcons.Queue),
+            LibraryTabItem(LibraryTab.HISTORIAL, "Historial", PlayerIcons.History)
+        )
+    }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(selectedTab) {
-        val index = tabs.indexOfFirst { it.first == selectedTab }
+        val index = tabs.indexOfFirst { it.tab == selectedTab }
         if (index >= 0) {
             scope.launch {
                 listState.animateScrollToItem(index)
@@ -1094,41 +1108,96 @@ private fun LibraryTabRow(selectedTab: LibraryTab, onTabSelected: (LibraryTab) -
         }
     }
 
-    LazyRow(
-        state = listState,
+    Surface(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        contentPadding = PaddingValues(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.2f),
+                shape = CircleShape
+            ),
+        shape = CircleShape,
+        color = Color(0x551E1E22),
+        shadowElevation = 12.dp
     ) {
-        itemsIndexed(tabs) { index, (tab, label) ->
-            val selected = tab == selectedTab
-            Box(
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LazyRow(
+                state = listState,
                 modifier = Modifier
-                    .width(110.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                    .clickable {
-                        onTabSelected(tab)
-                        scope.launch { listState.animateScrollToItem(index) }
-                    }
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center
+                    .wrapContentWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    label,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1
+                itemsIndexed(tabs) { _, item ->
+                    val selected = item.tab == selectedTab
+                    val activeColor = MaterialTheme.colorScheme.primary
+                    val inactiveColor = Color.White.copy(alpha = 0.9f)
+                    val activeBg = Color(0xFF2C2C32)
+
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (selected) activeBg else Color.Transparent)
+                            .clickable {
+                                onTabSelected(item.tab)
+                                onClose()
+                            }
+                            .padding(horizontal = 18.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                modifier = Modifier.size(24.dp),
+                                tint = if (selected) activeColor else inactiveColor
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = item.label,
+                                color = if (selected) activeColor else inactiveColor,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.padding(end = 6.dp)
+            ) {
+                Icon(
+                    imageVector = PlayerIcons.Close,
+                    contentDescription = "Cerrar",
+                    tint = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.size(20.dp)
                 )
             }
+        }
+    }
+}
+
+@Preview(name = "Collapsed Pill Preview", showBackground = true)
+@Composable
+fun LibraryTabRowPreview() {
+    MiFiTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.Black)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            var selected by remember { mutableStateOf(LibraryTab.CANCIONES) }
+            LibraryTabRow(selectedTab = selected, onTabSelected = { selected = it })
         }
     }
 }

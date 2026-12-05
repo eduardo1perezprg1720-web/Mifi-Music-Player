@@ -304,9 +304,6 @@ fun LibraryScreen() {
                                     Icon(PlayerIcons.Close, contentDescription = "Cerrar búsqueda")
                                 }
                             } else {
-                                IconButton(onClick = { searchOpen = true }) {
-                                    Icon(PlayerIcons.Search, contentDescription = "Buscar")
-                                }
                                 if (selectedTab == LibraryTab.CANCIONES) {
                                     Box {
                                         IconButton(onClick = { sortMenuExpanded = true }) {
@@ -341,7 +338,15 @@ fun LibraryScreen() {
                     )
                 }
             },
-            bottomBar = { controller?.let { NowPlayingBar(it, onOpen = { showPlayer = true }) } }
+            bottomBar = {
+                NowPlayingBar(
+                    controller = controller,
+                    onOpen = { showPlayer = true },
+                    selectedTab = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                    onToggleSearch = { searchOpen = !searchOpen }
+                )
+            }
         ) { padding ->
             if (!hasPermission) {
                 Column(
@@ -360,7 +365,6 @@ fun LibraryScreen() {
                     modifier = Modifier.padding(padding),
                     songs = songs,
                     selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it },
                     currentPlayingId = currentPlayingId,
                     query = query,
                     sortOption = sortOption,
