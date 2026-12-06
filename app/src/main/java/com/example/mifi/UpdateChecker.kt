@@ -26,7 +26,7 @@ object UpdateChecker {
     ) {
         withContext(Dispatchers.IO) {
             runCatching {
-                val url = URL("https://api.github.com/repos/eduardo1perezprg1720-web/Mifi-Music-Player/releases/latest")
+                val url = URL("https://api.github.com/repos/eduardo1perezprg1720-web/Mifi-Music-Player/releases")
                 val connection = url.openConnection() as HttpURLConnection
                 connection.setRequestProperty("User-Agent", "MiFi-App")
                 connection.connectTimeout = 5000
@@ -34,32 +34,56 @@ object UpdateChecker {
 
                 if (connection.responseCode == 200) {
                     val jsonStr = connection.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(jsonStr)
-                    val tagName = json.getString("tag_name").removePrefix("v")
+                    val jsonArray = org.json.JSONArray(jsonStr)
 
-                    var apkUrl: String? = null
-                    val assets = json.optJSONArray("assets")
-                    if (assets != null) {
-                        for (i in 0 until assets.length()) {
-                            val asset = assets.getJSONObject(i)
-                            val name = asset.getString("name")
-                            if (name.endsWith(".apk", ignoreCase = true)) {
-                                apkUrl = asset.getString("browser_download_url")
-                                break
+                    data class ReleaseItem(val version: String, val downloadUrl: String)
+                    val newerReleases = mutableListOf<ReleaseItem>()
+
+                    for (i in 0 until jsonArray.length()) {
+                        val releaseObj = jsonArray.getJSONObject(i)
+                        val tagName = releaseObj.getString("tag_name").removePrefix("v").trim()
+
+                        if (isVersionNewer(currentVersion, tagName)) {
+                            var apkUrl: String? = null
+                            val assets = releaseObj.optJSONArray("assets")
+                            if (assets != null) {
+                                for (j in 0 until assets.length()) {
+                                    val asset = assets.getJSONObject(j)
+                                    val name = asset.getString("name")
+                                    if (name.endsWith(".apk", ignoreCase = true)) {
+                                        apkUrl = asset.getString("browser_download_url")
+                                        break
+                                    }
+                                }
                             }
+                            val downloadTarget = apkUrl ?: releaseObj.getString("html_url")
+                            newerReleases.add(ReleaseItem(tagName, downloadTarget))
                         }
                     }
 
-                    val downloadTarget = apkUrl ?: json.getString("html_url")
+                    // Ordenar las versiones superiores de forma ascendente para seleccionar la versión siguiente inmediata
+                    newerReleases.sortWith { r1, r2 -> compareVersions(r1.version, r2.version) }
 
-                    if (isVersionNewer(currentVersion, tagName)) {
+                    val nextRelease = newerReleases.firstOrNull()
+                    if (nextRelease != null) {
                         withContext(Dispatchers.Main) {
-                            onNewVersionAvailable(tagName, downloadTarget)
+                            onNewVersionAvailable(nextRelease.version, nextRelease.downloadUrl)
                         }
                     }
                 }
             }
         }
+    }
+
+    private fun compareVersions(v1: String, v2: String): Int {
+        val parts1 = v1.split(".").mapNotNull { it.toIntOrNull() }
+        val parts2 = v2.split(".").mapNotNull { it.toIntOrNull() }
+        for (i in 0 until maxOf(parts1.size, parts2.size)) {
+            val c1 = parts1.getOrElse(i) { 0 }
+            val c2 = parts2.getOrElse(i) { 0 }
+            if (c1 != c2) return c1.compareTo(c2)
+        }
+        return 0
     }
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
