@@ -177,6 +177,8 @@ class PlaybackService : MediaLibraryService() {
             }
         })
 
+        ListeningHistoryManager.init(applicationContext)
+
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 EqualizerManager.attach(applicationContext, audioSessionId)
@@ -184,6 +186,12 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onTracksChanged(tracks: Tracks) {
                 ReplayGainManager.onTracksChanged(tracks)
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                mediaItem?.mediaId?.toLongOrNull()?.let { songId ->
+                    ListeningHistoryManager.recordPlay(songId)
+                }
             }
         })
 

@@ -183,6 +183,38 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
         QueueScreen(controller, ui, dominantColor = dominantColor, onDismiss = { showQueue = false })
     }
 
+    var showAddToPlaylist by remember { mutableStateOf(false) }
+    if (showAddToPlaylist && currentId != null) {
+        AddToPlaylistDialog(songId = currentId, onDismiss = { showAddToPlaylist = false })
+    }
+
+    val isShuffleActive = ui.shuffle
+    val repeatMode = ui.repeatMode
+    val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
+
+    val playbackModeIcon = when {
+        isShuffleActive -> PlayerIcons.Shuffle
+        repeatMode == Player.REPEAT_MODE_ONE -> PlayerIcons.RepeatOne
+        else -> PlayerIcons.Repeat
+    }
+    val isPlaybackModeActive = isShuffleActive || isRepeatActive
+    val playbackModeTint = if (isPlaybackModeActive) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant
+    val playbackModeBg = if (isPlaybackModeActive) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
+
+    val togglePlaybackMode = {
+        if (isShuffleActive) {
+            controller.shuffleModeEnabled = false
+            controller.repeatMode = Player.REPEAT_MODE_ALL
+        } else if (repeatMode == Player.REPEAT_MODE_ALL) {
+            controller.repeatMode = Player.REPEAT_MODE_ONE
+        } else if (repeatMode == Player.REPEAT_MODE_ONE) {
+            controller.repeatMode = Player.REPEAT_MODE_OFF
+        } else {
+            controller.shuffleModeEnabled = true
+            controller.repeatMode = Player.REPEAT_MODE_OFF
+        }
+    }
+
     val offsetY = remember { Animatable(0f) }
     val swipeOffsetX = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -418,19 +450,46 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
 
                                     Spacer(Modifier.height(20.dp))
 
+                                    val isShuffleActive = ui.shuffle
+                                    val repeatMode = ui.repeatMode
+                                    val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
+
+                                    val playbackModeIcon = when {
+                                        isShuffleActive -> PlayerIcons.Shuffle
+                                        repeatMode == Player.REPEAT_MODE_ONE -> PlayerIcons.RepeatOne
+                                        else -> PlayerIcons.Repeat
+                                    }
+                                    val isPlaybackModeActive = isShuffleActive || isRepeatActive
+                                    val playbackModeTint = if (isPlaybackModeActive) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant
+                                    val playbackModeBg = if (isPlaybackModeActive) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
+
+                                    val togglePlaybackMode = {
+                                        if (isShuffleActive) {
+                                            controller.shuffleModeEnabled = false
+                                            controller.repeatMode = Player.REPEAT_MODE_ALL
+                                        } else if (repeatMode == Player.REPEAT_MODE_ALL) {
+                                            controller.repeatMode = Player.REPEAT_MODE_ONE
+                                        } else if (repeatMode == Player.REPEAT_MODE_ONE) {
+                                            controller.repeatMode = Player.REPEAT_MODE_OFF
+                                        } else {
+                                            controller.shuffleModeEnabled = true
+                                            controller.repeatMode = Player.REPEAT_MODE_OFF
+                                        }
+                                    }
+
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Surface(
-                                            onClick = { controller.shuffleModeEnabled = !ui.shuffle },
+                                            onClick = togglePlaybackMode,
                                             shape = CircleShape,
-                                            color = if (ui.shuffle) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                            color = playbackModeBg,
                                             modifier = Modifier.size(52.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(PlayerIcons.Shuffle, contentDescription = null, tint = if (ui.shuffle) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                                                Icon(playbackModeIcon, contentDescription = "Modo reproducción", tint = playbackModeTint, modifier = Modifier.size(24.dp))
                                             }
                                         }
 
@@ -474,22 +533,16 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                         }
 
                                         Surface(
-                                            onClick = {
-                                                controller.repeatMode = when (ui.repeatMode) {
-                                                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                                                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                                                    else -> Player.REPEAT_MODE_OFF
-                                                }
-                                            },
+                                            onClick = { showAddToPlaylist = true },
                                             shape = CircleShape,
-                                            color = if (ui.repeatMode != Player.REPEAT_MODE_OFF) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
                                             modifier = Modifier.size(52.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
-                                                    imageVector = if (ui.repeatMode == Player.REPEAT_MODE_ONE) PlayerIcons.RepeatOne else PlayerIcons.Repeat,
-                                                    contentDescription = null,
-                                                    tint = if (ui.repeatMode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else dominantColor,
+                                                    imageVector = PlayerIcons.Add,
+                                                    contentDescription = "Añadir a playlist",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(24.dp)
                                                 )
                                             }
@@ -759,39 +812,28 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
 
                             Row(
                                 modifier = Modifier.padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(32.dp),
+                                horizontalArrangement = Arrangement.spacedBy(28.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val inactive = MaterialTheme.colorScheme.onSurfaceVariant
                                 Surface(
-                                    onClick = { controller.shuffleModeEnabled = !ui.shuffle },
+                                    onClick = togglePlaybackMode,
                                     shape = CircleShape,
-                                    color = if (ui.shuffle) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                    color = playbackModeBg,
                                     modifier = Modifier.size(44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(PlayerIcons.Shuffle, contentDescription = null, tint = if (ui.shuffle) dominantColor else inactive, modifier = Modifier.size(20.dp))
+                                        Icon(playbackModeIcon, contentDescription = "Modo de reproducción", tint = playbackModeTint, modifier = Modifier.size(20.dp))
                                     }
                                 }
                                 Surface(
-                                    onClick = {
-                                        controller.repeatMode = when (ui.repeatMode) {
-                                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                                            else -> Player.REPEAT_MODE_OFF
-                                        }
-                                    },
+                                    onClick = { showAddToPlaylist = true },
                                     shape = CircleShape,
-                                    color = if (ui.repeatMode != Player.REPEAT_MODE_OFF) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
                                     modifier = Modifier.size(44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (ui.repeatMode == Player.REPEAT_MODE_ONE) PlayerIcons.RepeatOne else PlayerIcons.Repeat,
-                                            contentDescription = null,
-                                            tint = if (ui.repeatMode == Player.REPEAT_MODE_OFF) inactive else dominantColor,
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        Icon(PlayerIcons.Add, contentDescription = "Añadir a playlist", tint = inactive, modifier = Modifier.size(20.dp))
                                     }
                                 }
                                 Surface(
@@ -801,7 +843,7 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                     modifier = Modifier.size(44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(PlayerIcons.Queue, contentDescription = null, tint = inactive, modifier = Modifier.size(20.dp))
+                                        Icon(PlayerIcons.Queue, contentDescription = "Cola", tint = inactive, modifier = Modifier.size(20.dp))
                                     }
                                 }
                             }

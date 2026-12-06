@@ -6,7 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -150,11 +150,25 @@ fun NowPlayingBarContent(
                             .weight(1f)
                             .height(52.dp)
                             .pointerInput(Unit) {
-                                detectVerticalDragGestures(
-                                    onVerticalDrag = { change, dragAmount ->
+                                var offsetX = 0f
+                                var offsetY = 0f
+                                detectDragGestures(
+                                    onDragStart = {
+                                        offsetX = 0f
+                                        offsetY = 0f
+                                    },
+                                    onDrag = { change, dragAmount ->
                                         change.consume()
-                                        if (dragAmount < -15f) {
+                                        offsetX += dragAmount.x
+                                        offsetY += dragAmount.y
+                                    },
+                                    onDragEnd = {
+                                        if (offsetY < -30f && kotlin.math.abs(offsetY) > kotlin.math.abs(offsetX)) {
                                             onOpen()
+                                        } else if (offsetX < -50f && kotlin.math.abs(offsetX) > kotlin.math.abs(offsetY)) {
+                                            onSeekToNext()
+                                        } else if (offsetX > 50f && kotlin.math.abs(offsetX) > kotlin.math.abs(offsetY)) {
+                                            onSeekToPrevious()
                                         }
                                     }
                                 )

@@ -13,6 +13,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 
 private sealed class SettingsDestination {
     object Main : SettingsDestination()
@@ -35,6 +36,62 @@ fun SettingsScreen(onClose: () -> Unit) {
     var showCrossfade by remember { mutableStateOf(false) }
     if (showCrossfade) {
         CrossfadeDialog(onDismiss = { showCrossfade = false })
+    }
+
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateDialogInfo by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var showUpToDateDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun checkForUpdatesManually() {
+        if (isCheckingUpdate) return
+        isCheckingUpdate = true
+        scope.launch {
+            var foundNewVersion = false
+            UpdateChecker.checkForUpdate(context, version) { newVer, url ->
+                foundNewVersion = true
+                updateDialogInfo = newVer to url
+            }
+            isCheckingUpdate = false
+            if (!foundNewVersion) {
+                showUpToDateDialog = true
+            }
+        }
+    }
+
+    if (updateDialogInfo != null) {
+        val (newVer, url) = updateDialogInfo!!
+        AlertDialog(
+            onDismissRequest = { updateDialogInfo = null },
+            title = { Text("¡Nueva versión disponible! (v$newVer)") },
+            text = { Text("Hay una nueva actualización de MiFi publicada en GitHub. ¿Deseas descargarla ahora?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    UpdateChecker.downloadAndInstall(context, url)
+                    updateDialogInfo = null
+                }) {
+                    Text("Descargar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { updateDialogInfo = null }) {
+                    Text("Más tarde")
+                }
+            }
+        )
+    }
+
+    if (showUpToDateDialog) {
+        AlertDialog(
+            onDismissRequest = { showUpToDateDialog = false },
+            title = { Text("MiFi está actualizado") },
+            text = { Text("Ya tienes instalada la versión más reciente (v$version).") },
+            confirmButton = {
+                TextButton(onClick = { showUpToDateDialog = false }) {
+                    Text("Aceptar")
+                }
+            }
+        )
     }
 
     BackHandler(enabled = destination == SettingsDestination.Main) {
@@ -153,6 +210,32 @@ fun SettingsScreen(onClose: () -> Unit) {
                                     },
                                     headlineContent = { Text("Dispositivo de salida") },
                                     supportingContent = { Text(outputDevice) }
+                                )
+                                HorizontalDivider()
+
+                                ListItem(
+                                    modifier = Modifier.clickable(enabled = !isCheckingUpdate) {
+                                        checkForUpdatesManually()
+                                    },
+                                    leadingContent = {
+                                        Icon(
+                                            PlayerIcons.Settings,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    },
+                                    headlineContent = { Text("Buscar actualizaciones") },
+                                    supportingContent = {
+                                        Text(if (isCheckingUpdate) "Comprobando..." else "Comprueba si hay una nueva versión disponible")
+                                    },
+                                    trailingContent = {
+                                        if (isCheckingUpdate) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(20.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                        }
+                                    }
                                 )
                                 HorizontalDivider()
 

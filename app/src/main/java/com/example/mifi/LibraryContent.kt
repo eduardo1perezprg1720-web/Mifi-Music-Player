@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,6 +48,7 @@ private sealed class LibraryDestination {
     data class AlbumDetail(val album: AlbumInfo) : LibraryDestination()
     data class ArtistDetail(val artist: ArtistInfo) : LibraryDestination()
     data class FolderDetail(val folder: FolderInfo) : LibraryDestination()
+    data class PlaylistDetail(val playlist: Playlist) : LibraryDestination()
 }
 
 private fun List<Song>.matching(q: String): List<Song> =
@@ -69,6 +71,7 @@ fun LibraryContent(
     onAddToEnd: (Song) -> Unit,
     onDelete: (Song) -> Unit,
     onPickArtistImage: (String) -> Unit,
+    onPickPlaylistCover: (String) -> Unit,
     onDetailActiveChanged: (Boolean) -> Unit = {}
 ) {
     var destination by remember { mutableStateOf<LibraryDestination>(LibraryDestination.Tabs) }
@@ -140,6 +143,34 @@ fun LibraryContent(
                 onAddNext = onAddNext,
                 onAddToEnd = onAddToEnd,
                 onDelete = onDelete
+            )
+            return
+        }
+        is LibraryDestination.PlaylistDetail -> {
+            val playlistSongs = remember(dest.playlist, songs) {
+                dest.playlist.songIds.mapNotNull { id -> songs.firstOrNull { it.id == id } }
+            }
+            val firstSongId = playlistSongs.firstOrNull()?.id
+            val customImages by PlaylistImageManager.customImages.collectAsState()
+            val hasCustomCover = customImages.containsKey(dest.playlist.name)
+
+            DetailScreen(
+                modifier = modifier,
+                title = dest.playlist.name,
+                subtitle = "Lista de reproducción",
+                representativeSongId = firstSongId,
+                playlistNameForCover = dest.playlist.name,
+                songs = playlistSongs,
+                favorites = favorites,
+                currentPlayingId = currentPlayingId,
+                onBack = { destination = LibraryDestination.Tabs },
+                onPlaySongs = onPlaySongs,
+                onAddNext = onAddNext,
+                onAddToEnd = onAddToEnd,
+                onDelete = { song -> PlaylistManager.removeSong(dest.playlist.name, song.id) },
+                onPickPlaylistCover = onPickPlaylistCover,
+                onRemovePlaylistCover = { name -> PlaylistImageManager.removeCustomImage(name) },
+                hasCustomCover = hasCustomCover
             )
             return
         }
@@ -224,12 +255,8 @@ fun LibraryContent(
             }
             LibraryTab.PLAYLIST -> {
                 PlaylistSection(
-                    songs = songs,
-                    favorites = favorites,
-                    currentPlayingId = currentPlayingId,
-                    onPlaySongs = onPlaySongs,
-                    onAddNext = onAddNext,
-                    onAddToEnd = onAddToEnd
+                    onOpenPlaylist = { playlist -> destination = LibraryDestination.PlaylistDetail(playlist) },
+                    onPickPlaylistCover = onPickPlaylistCover
                 )
             }
             LibraryTab.HISTORIAL -> {
@@ -445,9 +472,8 @@ private fun SongRow(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                     ) {
                         DropdownMenuItem(
                             text = { Text(if (isFavorite) "Quitar de favoritos" else "Añadir a favoritos") },
@@ -486,7 +512,7 @@ private fun SongRow(
 }
 
 @Composable
-private fun AddToPlaylistDialog(songId: Long, onDismiss: () -> Unit) {
+fun AddToPlaylistDialog(songId: Long, onDismiss: () -> Unit) {
     val playlists by PlaylistManager.playlists.collectAsState()
     var showCreate by remember { mutableStateOf(false) }
 
@@ -641,9 +667,8 @@ private fun ArtistList(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Cambiar foto del artista") },
@@ -695,17 +720,70 @@ private fun FolderList(folders: List<FolderInfo>, onClick: (FolderInfo) -> Unit)
 }
 
 @Composable
-private fun PlaylistSection(
-    songs: List<Song>,
-    favorites: Set<Long>,
-    currentPlayingId: Long?,
-    onPlaySongs: (List<Song>, Int) -> Unit,
-    onAddNext: (Song) -> Unit,
-    onAddToEnd: (Song) -> Unit
+private fun PlaylistCover(
+    playlistName: String,
+    representativeSongId: Long?,
+    size: androidx.compose.ui.unit.Dp
 ) {
-    val playlists by PlaylistManager.playlists.collectAsState()
-    var selected by remember { mutableStateOf<String?>(null) }
+    val customImages by PlaylistImageManager.customImages.collectAsState()
+    val customPath = customImages[playlistName]
+    var bitmap by remember(customPath) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(customPath) {
+        if (customPath != null) {
+            bitmap = withContext(Dispatchers.IO) {
+                runCatching {
+                    android.graphics.BitmapFactory.decodeFile(customPath)?.asImageBitmap()
+                }.getOrNull()
+            }
+        } else {
+            bitmap = null
+        }
+    }
+
+    if (bitmap != null) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Image(
+                bitmap = bitmap!!,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    } else if (representativeSongId != null) {
+        AlbumArtThumbnail(songId = representativeSongId, size = size, pixels = 512)
+    } else {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                PlayerIcons.Queue,
+                contentDescription = null,
+                modifier = Modifier.size(size / 2),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun PlaylistSection(
+    playlists: List<Playlist> = PlaylistManager.playlists.collectAsState().value,
+    onOpenPlaylist: (Playlist) -> Unit,
+    onPickPlaylistCover: (String) -> Unit
+) {
     var showCreate by remember { mutableStateOf(false) }
+    var playlistToRename by remember { mutableStateOf<String?>(null) }
+    val customImages by PlaylistImageManager.customImages.collectAsState()
 
     if (showCreate) {
         CreatePlaylistDialog(
@@ -714,107 +792,154 @@ private fun PlaylistSection(
         )
     }
 
-    val current = selected
-    if (current == null) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+    if (playlistToRename != null) {
+        RenamePlaylistDialog(
+            oldName = playlistToRename!!,
+            onDismiss = { playlistToRename = null },
+            onRename = { newName ->
+                PlaylistManager.rename(playlistToRename!!, newName)
+                playlistToRename = null
+            }
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Playlist",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { showCreate = true }) {
+                Icon(PlayerIcons.Add, contentDescription = "Nueva lista")
+            }
+        }
+        HorizontalDivider()
+        if (playlists.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(32.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "Playlist",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
+                    "Aún no tienes playlists.\nToca + para crear una.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
                 )
-                IconButton(onClick = { showCreate = true }) {
-                    Icon(PlayerIcons.Add, contentDescription = "Nueva lista")
-                }
             }
-            HorizontalDivider()
-            if (playlists.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "Aún no tienes playlists.\nToca + para crear una.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    items(playlists, key = { it.name }) { playlist ->
-                        ListItem(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { selected = playlist.name },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text(playlist.name, maxLines = 1) },
-                            supportingContent = { Text("${playlist.songIds.size} canciones") },
-                            trailingContent = {
-                                IconButton(onClick = { PlaylistManager.delete(playlist.name) }) {
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                items(playlists, key = { it.name }) { playlist ->
+                    var menuExpanded by remember { mutableStateOf(false) }
+                    val firstSongId = playlist.songIds.firstOrNull()
+                    val customCoverPath = customImages[playlist.name]
+                    var coverBitmap by remember(customCoverPath) { mutableStateOf<ImageBitmap?>(null) }
+
+                    LaunchedEffect(customCoverPath) {
+                        if (customCoverPath != null) {
+                            coverBitmap = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    android.graphics.BitmapFactory.decodeFile(customCoverPath)?.asImageBitmap()
+                                }.getOrNull()
+                            }
+                        } else {
+                            coverBitmap = null
+                        }
+                    }
+
+                    ListItem(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onOpenPlaylist(playlist) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        leadingContent = {
+                            if (coverBitmap != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Image(
+                                        bitmap = coverBitmap!!,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            } else if (firstSongId != null) {
+                                AlbumArtThumbnail(songId = firstSongId, size = 48.dp)
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Icon(
-                                        PlayerIcons.Close,
-                                        contentDescription = "Eliminar lista"
+                                        PlayerIcons.Queue,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
-                        )
-                    }
-                }
-            }
-        }
-    } else {
-        val playlist = playlists.firstOrNull { it.name == current }
-        val playlistSongs = remember(playlist, songs) {
-            playlist?.songIds?.mapNotNull { id -> songs.firstOrNull { it.id == id } }
-                ?: emptyList()
-        }
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { selected = null }) {
-                    Icon(PlayerIcons.Back, contentDescription = "Volver")
-                }
-                Text(
-                    current,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { showCreate = true }) {
-                    Icon(PlayerIcons.Add, contentDescription = "Nueva lista")
-                }
-            }
-            HorizontalDivider()
-            if (playlistSongs.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "Esta lista está vacía.\nAgrega canciones desde los tres puntos de cualquier canción.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center
+                        },
+                        headlineContent = { Text(playlist.name, maxLines = 1) },
+                        supportingContent = { Text("${playlist.songIds.size} canciones") },
+                        trailingContent = {
+                            Box {
+                                IconButton(onClick = { menuExpanded = true }) {
+                                    Icon(PlayerIcons.MoreVert, contentDescription = "Opciones")
+                                }
+                                DropdownMenu(
+                                    expanded = menuExpanded,
+                                    onDismissRequest = { menuExpanded = false },
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Cambiar nombre") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            playlistToRename = playlist.name
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Cambiar carátula") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onPickPlaylistCover(playlist.name)
+                                        }
+                                    )
+                                    if (customCoverPath != null) {
+                                        DropdownMenuItem(
+                                            text = { Text("Restaurar carátula predeterminada") },
+                                            onClick = {
+                                                menuExpanded = false
+                                                PlaylistImageManager.removeCustomImage(playlist.name)
+                                            }
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text("Eliminar") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            PlaylistManager.delete(playlist.name)
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     )
                 }
-            } else {
-                SongList(
-                    playlistSongs,
-                    favorites,
-                    currentPlayingId = currentPlayingId,
-                    onClick = { index -> onPlaySongs(playlistSongs, index) },
-                    onAddNext = onAddNext,
-                    onAddToEnd = onAddToEnd,
-                    onDelete = { song -> PlaylistManager.removeSong(current, song.id) }
-                )
             }
         }
     }
@@ -844,12 +969,38 @@ private fun CreatePlaylistDialog(onDismiss: () -> Unit, onCreate: (String) -> Un
 }
 
 @Composable
+private fun RenamePlaylistDialog(oldName: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
+    var name by remember { mutableStateOf(oldName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Renombrar lista") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                placeholder = { Text("Nombre de la lista") }
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onRename(name) }, enabled = name.isNotBlank() && name != oldName) {
+                Text("Guardar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
+}
+
+@Composable
 private fun DetailScreen(
     modifier: Modifier = Modifier,
     title: String,
     subtitle: String,
     representativeSongId: Long? = null,
     artistNameForAvatar: String? = null,
+    playlistNameForCover: String? = null,
     songs: List<Song>,
     favorites: Set<Long>,
     currentPlayingId: Long?,
@@ -857,7 +1008,10 @@ private fun DetailScreen(
     onPlaySongs: (List<Song>, Int) -> Unit,
     onAddNext: (Song) -> Unit,
     onAddToEnd: (Song) -> Unit,
-    onDelete: (Song) -> Unit
+    onDelete: (Song) -> Unit,
+    onPickPlaylistCover: ((String) -> Unit)? = null,
+    onRemovePlaylistCover: ((String) -> Unit)? = null,
+    hasCustomCover: Boolean = false
 ) {
     var sortOption by remember { mutableStateOf(SongSortOption.TRACK_ASC) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -903,6 +1057,38 @@ private fun DetailScreen(
                 maxLines = 1,
                 modifier = Modifier.weight(1f)
             )
+            if (playlistNameForCover != null && onPickPlaylistCover != null) {
+                var coverMenuExpanded by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { coverMenuExpanded = true }) {
+                        Icon(PlayerIcons.MoreVert, contentDescription = "Opciones de carátula")
+                    }
+                    DropdownMenu(
+                        expanded = coverMenuExpanded,
+                        onDismissRequest = { coverMenuExpanded = false },
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Cambiar carátula") },
+                            onClick = {
+                                coverMenuExpanded = false
+                                onPickPlaylistCover(playlistNameForCover)
+                            }
+                        )
+                        if (hasCustomCover && onRemovePlaylistCover != null) {
+                            DropdownMenuItem(
+                                text = { Text("Restaurar carátula predeterminada") },
+                                onClick = {
+                                    coverMenuExpanded = false
+                                    onRemovePlaylistCover(playlistNameForCover)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
             Box {
                 IconButton(onClick = { sortMenuExpanded = true }) {
                     Icon(PlayerIcons.Sort, contentDescription = "Filtrar y ordenar")
@@ -911,9 +1097,8 @@ private fun DetailScreen(
                     expanded = sortMenuExpanded,
                     onDismissRequest = { sortMenuExpanded = false },
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                 ) {
                     val options = listOf(
                         SongSortOption.TRACK_ASC,
@@ -952,26 +1137,37 @@ private fun DetailScreen(
                         .padding(vertical = 12.dp, horizontal = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (representativeSongId != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(160.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (artistNameForAvatar != null) {
-                                ArtistAvatar(
-                                    artistName = artistNameForAvatar,
-                                    representativeSongId = representativeSongId,
-                                    size = 160.dp
-                                )
-                            } else {
-                                AlbumArtThumbnail(songId = representativeSongId, size = 160.dp, pixels = 512)
-                            }
+                    Box(
+                        modifier = Modifier
+                            .size(160.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (artistNameForAvatar != null) {
+                            ArtistAvatar(
+                                artistName = artistNameForAvatar,
+                                representativeSongId = representativeSongId ?: 0L,
+                                size = 160.dp
+                            )
+                        } else if (playlistNameForCover != null) {
+                            PlaylistCover(
+                                playlistName = playlistNameForCover,
+                                representativeSongId = representativeSongId,
+                                size = 160.dp
+                            )
+                        } else if (representativeSongId != null) {
+                            AlbumArtThumbnail(songId = representativeSongId, size = 160.dp, pixels = 512)
+                        } else {
+                            Icon(
+                                PlayerIcons.Queue,
+                                contentDescription = null,
+                                modifier = Modifier.size(80.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Spacer(Modifier.height(14.dp))
                     }
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         text = title,
                         style = MaterialTheme.typography.headlineSmall,
@@ -1028,51 +1224,211 @@ private fun HistorySection(
     onDelete: (Song) -> Unit
 ) {
     val recentIds by ListeningHistoryManager.recentSongIds.collectAsState()
+    val playEvents by ListeningHistoryManager.playEvents.collectAsState()
     val recentSongs = remember(recentIds, songs) {
         recentIds.mapNotNull { id -> songs.firstOrNull { it.id == id } }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Escuchadas recientemente",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            if (recentSongs.isNotEmpty()) {
-                TextButton(onClick = { ListeningHistoryManager.clearHistory() }) {
-                    Text("Borrar historial")
+    val (topSongPair, topArtistPair) = remember(playEvents, songs) {
+        ListeningHistoryManager.getCurrentWeekTop(songs)
+    }
+    val monthlySummaries = remember(playEvents, songs) {
+        ListeningHistoryManager.getMonthlySummaries(songs)
+    }
+
+    var showMonthlyDialog by remember { mutableStateOf(false) }
+
+    if (showMonthlyDialog) {
+        AlertDialog(
+            onDismissRequest = { showMonthlyDialog = false },
+            title = { Text("Resumen Mensual (4 Semanas)") },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().height(400.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (monthlySummaries.isEmpty()) {
+                        item {
+                            Text("No hay datos mensuales aún.", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    } else {
+                        items(monthlySummaries) { month ->
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(month.monthName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.height(4.dp))
+                                month.weeks.forEach { week ->
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    ) {
+                                        Column(modifier = Modifier.padding(12.dp)) {
+                                            Text("Semana ${week.weekNumberInMonth} (${week.startDate} - ${week.endDate})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.height(4.dp))
+                                            Text("🎵 Top Canción: ${week.topSong?.title ?: "Ninguna"} (${week.songPlays} reproducciones)", style = MaterialTheme.typography.bodySmall)
+                                            Text("🎤 Top Artista: ${week.topArtist ?: "Ninguno"} (${week.artistPlays} reproducciones)", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMonthlyDialog = false }) { Text("Cerrar") }
+            }
+        )
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Historial y Rankings",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (monthlySummaries.isNotEmpty()) {
+                    TextButton(onClick = { showMonthlyDialog = true }) {
+                        Text("Ver Meses")
+                    }
+                }
+                if (recentSongs.isNotEmpty()) {
+                    TextButton(onClick = { ListeningHistoryManager.clearHistory() }) {
+                        Text("Borrar")
+                    }
                 }
             }
         }
-        HorizontalDivider()
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "🏆 Tu Top de la Semana",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceAround
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
+                        ) {
+                            Text("Canción más escuchada", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(6.dp))
+                            val topSong = topSongPair.first
+                            if (topSong != null) {
+                                AlbumArtThumbnail(songId = topSong.id, size = 80.dp)
+                                Spacer(Modifier.height(6.dp))
+                                Text(topSong.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center)
+                                Text(topSong.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, textAlign = TextAlign.Center)
+                                Text("${topSongPair.second} reproducciones", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(80.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(PlayerIcons.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text("Sin datos aún", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
+                        ) {
+                            Text("Artista más escuchado", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(6.dp))
+                            val topArtist = topArtistPair.first
+                            val representativeSong = topArtist?.let { artistName -> songs.firstOrNull { it.artist.equals(artistName, ignoreCase = true) } }
+                            if (topArtist != null && representativeSong != null) {
+                                ArtistAvatar(artistName = topArtist, representativeSongId = representativeSong.id, size = 80.dp)
+                                Spacer(Modifier.height(6.dp))
+                                Text(topArtist, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center)
+                                Text("Artista", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, textAlign = TextAlign.Center)
+                                Text("${topArtistPair.second} reproducciones", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(80.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(PlayerIcons.Artist, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text("Sin datos aún", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                "Escuchadas recientemente",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
 
         if (recentSongs.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "Aún no tienes historial de reproducción.\nLas canciones que escuches aparecerán aquí.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center
-                )
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "Aún no tienes historial de reproducción.\nLas canciones que escuches aparecerán aquí.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         } else {
-            SongList(
-                songs = recentSongs,
-                favorites = favorites,
-                currentPlayingId = currentPlayingId,
-                onClick = { index -> onPlaySongs(recentSongs, index) },
-                onAddNext = onAddNext,
-                onAddToEnd = onAddToEnd,
-                onDelete = onDelete
-            )
+            itemsIndexed(recentSongs, key = { _, song -> song.id }) { index, song ->
+                SongRow(
+                    song = song,
+                    isFavorite = song.id in favorites,
+                    isCurrent = song.id == currentPlayingId,
+                    onClick = { onPlaySongs(recentSongs, index) },
+                    onToggleFavorite = { FavoritesManager.toggle(song.id) },
+                    onPlayNext = { onAddNext(song) },
+                    onAddToEnd = { onAddToEnd(song) },
+                    onDelete = { onDelete(song) }
+                )
+            }
         }
     }
 }
@@ -1202,6 +1558,24 @@ fun LibraryTabRowPreview() {
         ) {
             var selected by remember { mutableStateOf(LibraryTab.CANCIONES) }
             LibraryTabRow(selectedTab = selected, onTabSelected = { selected = it })
+        }
+    }
+}
+
+@Preview(name = "Playlist Section Preview", showBackground = true)
+@Composable
+fun PlaylistSectionPreview() {
+    MiFiTheme {
+        val samplePlaylists = listOf(
+            Playlist("Favoritas del Rock", listOf(1L, 2L)),
+            Playlist("Clásicos Inolvidables", listOf(3L))
+        )
+        Surface(modifier = Modifier.fillMaxSize()) {
+            PlaylistSection(
+                playlists = samplePlaylists,
+                onOpenPlaylist = {},
+                onPickPlaylistCover = {}
+            )
         }
     }
 }

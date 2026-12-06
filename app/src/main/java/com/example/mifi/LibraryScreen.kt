@@ -15,6 +15,7 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -54,6 +55,8 @@ fun LibraryScreen() {
             FavoritesManager.init(context)
             PlaylistManager.init(context)
             ArtistImageManager.init(context)
+            PlaylistImageManager.init(context)
+            ListeningHistoryManager.init(context)
 
             UpdateChecker.checkForUpdate(context, version) { newVersion, url ->
                 updateDialogInfo = newVersion to url
@@ -105,13 +108,19 @@ fun LibraryScreen() {
 
     val scope = rememberCoroutineScope()
     var activeArtistForImage by remember { mutableStateOf<String?>(null) }
+    var activePlaylistForCover by remember { mutableStateOf<String?>(null) }
     val imagePickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
         val artist = activeArtistForImage
+        val playlist = activePlaylistForCover
         if (uri != null && artist != null) {
             scope.launch {
                 ArtistImageManager.setCustomImage(context, artist, uri)
+            }
+        } else if (uri != null && playlist != null) {
+            scope.launch {
+                PlaylistImageManager.setCustomImage(context, playlist, uri)
             }
         }
     }
@@ -313,9 +322,8 @@ fun LibraryScreen() {
                                             expanded = sortMenuExpanded,
                                             onDismissRequest = { sortMenuExpanded = false },
                                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                                            shape = RoundedCornerShape(16.dp),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                                         ) {
                                             SongSortOption.entries.forEach { option ->
                                                 DropdownMenuItem(
@@ -374,6 +382,10 @@ fun LibraryScreen() {
                     onDelete = { song -> deleteSong(song) },
                     onPickArtistImage = { artistName ->
                         activeArtistForImage = artistName
+                        imagePickerLauncher.launch("image/*")
+                    },
+                    onPickPlaylistCover = { playlistName ->
+                        activePlaylistForCover = playlistName
                         imagePickerLauncher.launch("image/*")
                     },
                     onDetailActiveChanged = { isDetailActive = it }

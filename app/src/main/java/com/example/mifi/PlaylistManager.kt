@@ -46,6 +46,23 @@ object PlaylistManager {
         load()
     }
 
+    fun rename(oldName: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty() || trimmed == oldName) return
+        val p = prefs ?: return
+        val names = p.getStringSet("names", emptySet()).orEmpty().toMutableSet()
+        if (trimmed in names) return
+        names.remove(oldName)
+        names.add(trimmed)
+        val ids = p.getString("playlist_$oldName", "").orEmpty()
+        p.edit()
+            .putStringSet("names", names)
+            .putString("playlist_$trimmed", ids)
+            .remove("playlist_$oldName")
+            .apply()
+        load()
+    }
+
     fun addSong(name: String, songId: Long) {
         val p = prefs ?: return
         val ids = p.getString("playlist_$name", "").orEmpty()
