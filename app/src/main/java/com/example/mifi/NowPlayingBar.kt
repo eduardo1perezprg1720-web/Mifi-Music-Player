@@ -1,21 +1,42 @@
 package com.example.mifi
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
 import com.example.mifi.ui.theme.MiFiTheme
+import kotlin.math.abs
 
 @Composable
 fun NowPlayingBar(
@@ -36,25 +58,23 @@ fun NowPlayingBar(
     onOpen: () -> Unit,
     selectedTab: LibraryTab = LibraryTab.CANCIONES,
     onTabSelected: (LibraryTab) -> Unit = {},
-    onToggleSearch: () -> Unit = {}
+    onToggleSearch: () -> Unit = {},
 ) {
     val ui = controller?.let { rememberPlayerUiState(it) }
 
     NowPlayingBarContent(
         mediaItem = ui?.mediaItem,
         art = ui?.art,
-        positionMs = ui?.positionMs ?: 0L,
-        durationMs = ui?.durationMs ?: 0L,
         isPlaying = ui?.isPlaying ?: false,
         onOpen = onOpen,
         onSeekToPrevious = { controller?.seekToPrevious() },
         onPlayPause = {
-            if (ui?.isPlaying == true) controller?.pause() else controller?.play()
+            if (ui?.isPlaying == true) controller.pause() else controller?.play()
         },
         onSeekToNext = { controller?.seekToNext() },
         selectedTab = selectedTab,
         onTabSelected = onTabSelected,
-        onToggleSearch = onToggleSearch
+        onToggleSearch = onToggleSearch,
     )
 }
 
@@ -62,8 +82,6 @@ fun NowPlayingBar(
 fun NowPlayingBarContent(
     mediaItem: MediaItem?,
     art: ImageBitmap?,
-    positionMs: Long,
-    durationMs: Long,
     isPlaying: Boolean,
     onOpen: () -> Unit,
     onSeekToPrevious: () -> Unit,
@@ -71,9 +89,14 @@ fun NowPlayingBarContent(
     onSeekToNext: () -> Unit,
     selectedTab: LibraryTab = LibraryTab.CANCIONES,
     onTabSelected: (LibraryTab) -> Unit = {},
-    onToggleSearch: () -> Unit = {}
+    onToggleSearch: () -> Unit = {},
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
+    var menuExpanded by remember { mutableStateOf(value = false) }
+    val colorScheme = MaterialTheme.colorScheme
+    val textColor = colorScheme.onSurface
+    val textSubColor = colorScheme.onSurfaceVariant
+    val iconColor = colorScheme.onSurface
+    val artworkBg = colorScheme.surfaceVariant
 
     val currentTabIcon = when (selectedTab) {
         LibraryTab.CANCIONES -> PlayerIcons.MusicNote
@@ -93,15 +116,21 @@ fun NowPlayingBarContent(
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
-                )
+                    stiffness = Spring.StiffnessLow,
+                ),
             ),
-        contentAlignment = Alignment.BottomCenter
+        contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedVisibility(
             visible = menuExpanded,
-            enter = fadeIn(animationSpec = tween(200)) + scaleIn(initialScale = 0.85f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)),
-            exit = fadeOut(animationSpec = tween(150)) + scaleOut(targetScale = 0.85f, animationSpec = tween(150))
+            enter = fadeIn(animationSpec = tween(200)) + scaleIn(
+                initialScale = 0.85f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            ),
+            exit = fadeOut(animationSpec = tween(150)) + scaleOut(
+                targetScale = 0.85f,
+                animationSpec = tween(150),
+            ),
         ) {
             LibraryTabRow(
                 selectedTab = selectedTab,
@@ -109,46 +138,44 @@ fun NowPlayingBarContent(
                     onTabSelected(tab)
                     menuExpanded = false
                 },
-                onClose = { menuExpanded = false }
-            )
+            ) { menuExpanded = false }
         }
 
         AnimatedVisibility(
             visible = !menuExpanded,
             enter = fadeIn(animationSpec = tween(200)) + scaleIn(initialScale = 0.95f),
-            exit = fadeOut(animationSpec = tween(150))
+            exit = fadeOut(animationSpec = tween(150)),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Botón circular izquierdo (Al pulsar la nota musical abre el menú)
-                Surface(
-                    onClick = { menuExpanded = true },
+                // Botón circular izquierdo (Al pulsar abre el menú desplegable)
+                LiquidGlassSurface(
+                    modifier = Modifier.size(52.dp),
                     shape = CircleShape,
-                    color = Color(0x551E1E22),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
-                    shadowElevation = 8.dp,
-                    modifier = Modifier.size(52.dp)
+                    elevation = 10.dp,
+                    onClick = { menuExpanded = true },
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = currentTabIcon,
-                            contentDescription = "Menú",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = currentTabIcon,
+                        contentDescription = "Menú",
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
 
                 if (mediaItem != null) {
                     Spacer(Modifier.width(4.dp))
-                    // SI HAY CANCIÓN: Muestra la cápsula de reproducción llenando el espacio central
-                    Surface(
+                    // Píldora de reproducción con efecto Liquid Glass
+                    LiquidGlassSurface(
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp)
+                            .height(52.dp),
+                        shape = CircleShape,
+                        elevation = 10.dp,
+                        contentModifier = Modifier
                             .pointerInput(Unit) {
                                 var offsetX = 0f
                                 var offsetY = 0f
@@ -163,111 +190,109 @@ fun NowPlayingBarContent(
                                         offsetY += dragAmount.y
                                     },
                                     onDragEnd = {
-                                        if (offsetY < -30f && kotlin.math.abs(offsetY) > kotlin.math.abs(offsetX)) {
+                                        if ((offsetY < -30f) && (abs(offsetY) > abs(offsetX))) {
                                             onOpen()
-                                        } else if (offsetX < -50f && kotlin.math.abs(offsetX) > kotlin.math.abs(offsetY)) {
+                                        } else if ((offsetX < -50f) && (abs(offsetX) > abs(offsetY))) {
                                             onSeekToNext()
-                                        } else if (offsetX > 50f && kotlin.math.abs(offsetX) > kotlin.math.abs(offsetY)) {
+                                        } else if ((offsetX > 50f) && (abs(offsetX) > abs(offsetY))) {
                                             onSeekToPrevious()
                                         }
-                                    }
+                                    },
                                 )
                             }
                             .clickable(onClick = onOpen),
-                        shape = CircleShape,
-                        color = Color(0x551E1E22),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
-                        shadowElevation = 8.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF2C2C32))
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(artworkBg)
+                                    .border(
+                                        width = 0.5.dp,
+                                        color = colorScheme.outline.copy(alpha = 0.25f),
+                                        shape = RoundedCornerShape(14.dp),
+                                    ),
                             ) {
                                 art?.let {
                                     Image(
                                         bitmap = it,
                                         contentDescription = "Carátula",
                                         contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
+                                        modifier = Modifier.fillMaxSize(),
                                     )
                                 }
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.Center
+                                verticalArrangement = Arrangement.Center,
                             ) {
                                 Text(
                                     mediaItem.mediaMetadata.title?.toString().orEmpty(),
                                     maxLines = 1,
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = textColor,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
                                     mediaItem.mediaMetadata.artist?.toString().orEmpty(),
                                     maxLines = 1,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.7f)
+                                    color = textSubColor,
                                 )
                             }
                             IconButton(
                                 onClick = onPlayPause,
-                                modifier = Modifier.size(38.dp)
+                                modifier = Modifier.size(38.dp),
                             ) {
                                 Icon(
                                     imageVector = if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
                                     contentDescription = if (isPlaying) "Pausa" else "Reproducir",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
+                                    tint = if (isPlaying) colorScheme.primary else iconColor,
+                                    modifier = Modifier.size(22.dp),
                                 )
                             }
                         }
                     }
                     Spacer(Modifier.width(4.dp))
                 } else {
-                    // SI NO HAY REPRODUCCIÓN: Deja el espacio central vacío
                     Spacer(Modifier.weight(1f))
                 }
 
-                // Botón circular derecho de búsqueda
-                Surface(
-                    onClick = onToggleSearch,
+                // Botón circular derecho de búsqueda con efecto Liquid Glass
+                LiquidGlassSurface(
+                    modifier = Modifier.size(52.dp),
                     shape = CircleShape,
-                    color = Color(0x551E1E22),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
-                    shadowElevation = 8.dp,
-                    modifier = Modifier.size(52.dp)
+                    elevation = 10.dp,
+                    onClick = onToggleSearch,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = PlayerIcons.Search,
-                            contentDescription = "Buscar",
-                            tint = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = PlayerIcons.Search,
+                        contentDescription = "Buscar",
+                        tint = iconColor.copy(alpha = 0.9f),
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
             }
         }
     }
 }
 
-@Preview(name = "Con Canción Carga", showBackground = true)
+@Preview(name = "Con Canción (Oscuro)", showBackground = true)
 @Composable
 fun NowPlayingBarPreview() {
-    MiFiTheme {
+    MiFiTheme(darkTheme = true) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color.Black)
-                .padding(16.dp)
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp),
         ) {
             val sampleSong = Song(
                 1L,
@@ -276,44 +301,73 @@ fun NowPlayingBarPreview() {
                 "El Tri Unplugged",
                 231000L,
                 null,
-                android.net.Uri.EMPTY
+                android.net.Uri.EMPTY,
             ).toMediaItem()
 
             NowPlayingBarContent(
                 mediaItem = sampleSong,
                 art = null,
-                positionMs = 125000L,
-                durationMs = 231000L,
                 isPlaying = false,
                 onOpen = {},
                 onSeekToPrevious = {},
                 onPlayPause = {},
-                onSeekToNext = {}
+                onSeekToNext = {},
             )
         }
     }
 }
 
-@Preview(name = "Sin Canción Carga", showBackground = true)
+@Preview(name = "Con Canción (Claro)", showBackground = true)
+@Composable
+fun NowPlayingBarLightPreview() {
+    MiFiTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp),
+        ) {
+            val sampleSong = Song(
+                1L,
+                "A.D.O. - Live",
+                "El Tri",
+                "El Tri Unplugged",
+                231000L,
+                null,
+                android.net.Uri.EMPTY,
+            ).toMediaItem()
+
+            NowPlayingBarContent(
+                mediaItem = sampleSong,
+                art = null,
+                isPlaying = true,
+                onOpen = {},
+                onSeekToPrevious = {},
+                onPlayPause = {},
+                onSeekToNext = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Sin Canción", showBackground = true)
 @Composable
 fun NowPlayingBarEmptyPreview() {
-    MiFiTheme {
+    MiFiTheme(darkTheme = true) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.Black)
-                .padding(16.dp)
+                .padding(16.dp),
         ) {
             NowPlayingBarContent(
                 mediaItem = null,
                 art = null,
-                positionMs = 0L,
-                durationMs = 0L,
                 isPlaying = false,
                 onOpen = {},
                 onSeekToPrevious = {},
                 onPlayPause = {},
-                onSeekToNext = {}
+                onSeekToNext = {},
             )
         }
     }

@@ -1,5 +1,3 @@
-val media3Version = "1.11.1"
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -7,16 +5,14 @@ plugins {
 
 android {
     namespace = "com.example.mifi"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.mifi"
         minSdk = 29
         targetSdk = 37
-        versionCode = 48 // Proxima version 38
-        versionName = "2.9.7" // Proxima version 2
+        versionCode = 49
+        versionName = "2.9.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -36,9 +32,7 @@ android {
         }
         release {
             signingConfig = signingConfigs.getByName("release")
-            optimization {
-                enable = false
-            }
+            isMinifyEnabled = false
         }
     }
     compileOptions {
@@ -66,9 +60,9 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    implementation("androidx.media3:media3-exoplayer:${media3Version}")
-    implementation("androidx.media3:media3-session:${media3Version}")
-    implementation("androidx.media3:media3-ui:${media3Version}")
-    implementation("androidx.core:core-splashscreen:1.0.1")
-    implementation("androidx.palette:palette-ktx:1.0.0")
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+    implementation(libs.media3.ui)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.palette.ktx)
 }

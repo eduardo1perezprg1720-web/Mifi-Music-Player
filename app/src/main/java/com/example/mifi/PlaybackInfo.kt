@@ -7,7 +7,7 @@ object PlaybackInfo {
     val output = MutableStateFlow("")
     val gain = MutableStateFlow("")
     val outputDevice = MutableStateFlow("")
-    val bitPerfect = MutableStateFlow(false)
+    val bitPerfect = MutableStateFlow(value = false)
     val deviceSampleRates = MutableStateFlow("")
 }
 

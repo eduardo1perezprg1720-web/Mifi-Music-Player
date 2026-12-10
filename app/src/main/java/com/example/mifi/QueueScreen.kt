@@ -36,12 +36,12 @@ private fun buildQueue(controller: MediaController): List<QueueEntry> {
     var index = timeline.getNextWindowIndex(
         controller.currentMediaItemIndex,
         Player.REPEAT_MODE_OFF,
-        controller.shuffleModeEnabled
+        controller.shuffleModeEnabled,
     )
     while (index != C.INDEX_UNSET) {
         result += QueueEntry(index, controller.getMediaItemAt(index))
         index = timeline.getNextWindowIndex(
-            index, Player.REPEAT_MODE_OFF, controller.shuffleModeEnabled
+            index, Player.REPEAT_MODE_OFF, controller.shuffleModeEnabled,
         )
     }
     return result
@@ -66,10 +66,9 @@ fun QueueScreen(
             controller.play()
             onDismiss()
         },
-        onRemoveItem = { index ->
-            controller.removeMediaItem(index)
-        }
-    )
+    ) { index ->
+        controller.removeMediaItem(index)
+    }
 }
 
 @Composable
@@ -204,21 +203,21 @@ fun QueueScreenContent(
                                 }
                             }
                         }
-                        items(queue, key = { it.index }) { entry ->
+                        items(queue, key = { it.index }) { (index, item) ->
                             ListItem(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
-                                        onItemClick(entry.index)
+                                        onItemClick(index)
                                     },
                                 headlineContent = {
-                                    Text(entry.item.mediaMetadata.title?.toString().orEmpty(), maxLines = 1)
+                                    Text(item.mediaMetadata.title?.toString().orEmpty(), maxLines = 1)
                                 },
                                 supportingContent = {
-                                    Text(entry.item.mediaMetadata.artist?.toString().orEmpty(), maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(item.mediaMetadata.artist?.toString().orEmpty(), maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 },
                                 trailingContent = {
-                                    IconButton(onClick = { onRemoveItem(entry.index) }) {
+                                    IconButton(onClick = { onRemoveItem(index) }) {
                                         Icon(PlayerIcons.Close, contentDescription = "Quitar de la cola")
                                     }
                                 },
@@ -250,7 +249,6 @@ fun QueueScreenPreview() {
             dominantColor = MaterialTheme.colorScheme.primary,
             onDismiss = {},
             onItemClick = {},
-            onRemoveItem = {}
-        )
+        ) {}
     }
 }

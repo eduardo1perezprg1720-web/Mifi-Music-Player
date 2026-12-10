@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
             MiFiTheme(
                 darkTheme = useDarkTheme,
                 dynamicColor = useDynamicColor,
-                albumArtColorScheme = activeAlbumArtScheme
+                albumArtColorScheme = activeAlbumArtScheme,
             ) {
                 LibraryScreen()
             }

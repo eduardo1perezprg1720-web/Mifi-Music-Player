@@ -16,7 +16,7 @@ data class Song(
     val dateAdded: Long = 0L,
     val folderPath: String = "",
     val dataPath: String = "",
-    val trackNumber: Int = 0
+    val trackNumber: Int = 0,
 )
 
 fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
@@ -28,6 +28,6 @@ fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
             .setArtist(artist)
             .setAlbumTitle(album)
             .setExtras(Bundle().apply { putString("dataPath", dataPath) })
-            .build()
+            .build(),
     )
     .build()

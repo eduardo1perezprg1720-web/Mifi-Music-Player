@@ -11,19 +11,19 @@ import java.io.File
 
 data class LyricLine(
     val timeMs: Long,
-    val text: String
+    val text: String,
 )
 
 data class LyricsResult(
     val isSynced: Boolean,
-    val lines: List<LyricLine>
+    val lines: List<LyricLine>,
 )
 
 object LyricsManager {
 
     suspend fun loadLyrics(
         context: Context,
-        mediaItem: MediaItem?
+        mediaItem: MediaItem?,
     ): LyricsResult? = withContext(Dispatchers.IO) {
         if (mediaItem == null) return@withContext null
 
@@ -43,7 +43,7 @@ object LyricsManager {
             val txtSameName = File(audioFile.parent, "${audioFile.nameWithoutExtension}.txt")
             candidates.add(txtSameName)
 
-            if (parentFolder != null && parentFolder.exists()) {
+            if ((parentFolder != null) && (parentFolder.exists())) {
                 parentFolder.listFiles()?.forEach { f ->
                     if ((f.extension.equals("lrc", ignoreCase = true) || f.extension.equals("txt", ignoreCase = true)) &&
                         !candidates.contains(f)
@@ -79,14 +79,12 @@ object LyricsManager {
                 val songId = mediaItem.mediaId.toLongOrNull()
                 if (songId != null) {
                     val uri = ContentUris.withAppendedId(
-                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId,
                     )
                     retriever.setDataSource(context, uri)
                 } else {
                     val uri = mediaItem.localConfiguration?.uri
-                    if (uri != null) {
-                        retriever.setDataSource(context, uri)
-                    }
+                    uri?.let { retriever.setDataSource(context, it) }
                 }
             }
 
@@ -153,7 +151,7 @@ object LyricsManager {
     private fun extractId3Uslt(bytes: ByteArray): String? {
         val usltMarker = "USLT".toByteArray(Charsets.US_ASCII)
         val idx = indexOfBytes(bytes, usltMarker)
-        if (idx != -1 && idx + 10 < bytes.size) {
+        if ((idx != -1) && ((idx + 10) < bytes.size)) {
             val size = ((bytes[idx + 4].toInt() and 0xFF) shl 24) or
                     ((bytes[idx + 5].toInt() and 0xFF) shl 16) or
                     ((bytes[idx + 6].toInt() and 0xFF) shl 8) or
@@ -178,13 +176,13 @@ object LyricsManager {
             3 -> Charsets.UTF_8
             else -> Charsets.ISO_8859_1
         }
-        if (encoding == 1 || encoding == 2) {
-            while (pos + 1 < bytes.size && !(bytes[pos] == 0.toByte() && bytes[pos + 1] == 0.toByte())) {
+        if ((encoding == 1) || (encoding == 2)) {
+            while (((pos + 1) < bytes.size) && !((bytes[pos] == 0.toByte()) && (bytes[pos + 1] == 0.toByte()))) {
                 pos += 2
             }
             pos += 2
         } else {
-            while (pos < bytes.size && bytes[pos] != 0.toByte()) {
+            while ((pos < bytes.size) && (bytes[pos] != 0.toByte())) {
                 pos++
             }
             pos++
@@ -204,12 +202,12 @@ object LyricsManager {
         for (key in keys) {
             val keyBytes = key.toByteArray(Charsets.US_ASCII)
             var pos = 0
-            while (pos < bytes.size - keyBytes.size) {
+            while (pos < (bytes.size - keyBytes.size)) {
                 val idx = indexOfBytes(bytes, keyBytes, pos)
                 if (idx == -1) break
                 val start = idx + keyBytes.size
                 var end = start
-                while (end < bytes.size && (bytes[end] >= 0x20.toByte() || bytes[end] == nl || bytes[end] == cr || bytes[end] == tab)) {
+                while ((end < bytes.size) && ((bytes[end] >= 0x20.toByte()) || (bytes[end] == nl) || (bytes[end] == cr) || (bytes[end] == tab))) {
                     end++
                 }
                 if (end > start) {
@@ -225,13 +223,13 @@ object LyricsManager {
     private fun extractMp4Lyrics(bytes: ByteArray): String? {
         val lyrMarker = byteArrayOf(0xA9.toByte(), 'l'.code.toByte(), 'y'.code.toByte(), 'r'.code.toByte())
         val idx = indexOfBytes(bytes, lyrMarker)
-        if (idx != -1 && idx + 8 < bytes.size) {
+        if ((idx != -1) && ((idx + 8) < bytes.size)) {
             val dataMarker = "data".toByteArray(Charsets.US_ASCII)
             val dataIdx = indexOfBytes(bytes, dataMarker, idx)
-            if (dataIdx != -1 && dataIdx + 16 < bytes.size) {
+            if ((dataIdx != -1) && ((dataIdx + 16) < bytes.size)) {
                 val start = dataIdx + 12
                 var end = start
-                while (end < bytes.size && bytes[end] != 0.toByte()) {
+                while ((end < bytes.size) && (bytes[end] != 0.toByte())) {
                     end++
                 }
                 if (end > start) {
@@ -243,7 +241,7 @@ object LyricsManager {
     }
 
     private fun indexOfBytes(source: ByteArray, target: ByteArray, startOffset: Int = 0): Int {
-        if (target.isEmpty() || startOffset < 0 || startOffset >= source.size) return -1
+        if (target.isEmpty() || (startOffset < 0) || (startOffset >= source.size)) return -1
         val max = source.size - target.size
         for (i in startOffset..max) {
             var match = true
@@ -260,8 +258,8 @@ object LyricsManager {
 
     private fun cleanEmbeddedLyrics(raw: String): String {
         var text = raw.trim()
-        if (text.length > 4 && text.substring(0, 3).all { it.isLetter() } &&
-            (text[3] == '\n' || text[3] == '\r' || text[3] == '\u0000' || text[3] == ' ')
+        if ((text.length > 4) && text.substring(0, 3).all { it.isLetter() } &&
+            ((text[3] == '\n') || (text[3] == '\r') || (text[3] == '\u0000') || (text[3] == ' '))
         ) {
             text = text.substring(4).trim()
         }
@@ -313,7 +311,7 @@ object LyricsManager {
             }
         }
 
-        val sorted = if (isSynced) lines.sortedBy { it.timeMs } else lines
+        val sorted = if (isSynced) lines.sortedBy { (timeMs, _) -> timeMs } else lines
         return LyricsResult(isSynced = isSynced, lines = sorted)
     }
 }

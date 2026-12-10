@@ -1,8 +1,6 @@
 package com.example.mifi
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
@@ -22,8 +20,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,10 +52,10 @@ private sealed class LibraryDestination {
 }
 
 private fun List<Song>.matching(q: String): List<Song> =
-    if (q.isEmpty()) this else filter {
-        it.title.contains(q, ignoreCase = true) ||
-                it.artist.contains(q, ignoreCase = true) ||
-                it.album.contains(q, ignoreCase = true)
+    if (q.isEmpty()) this else filter { (_, title, artist, album) ->
+        title.contains(q, ignoreCase = true) ||
+            artist.contains(q, ignoreCase = true) ||
+            album.contains(q, ignoreCase = true)
     }
 
 @Composable
@@ -72,7 +72,7 @@ fun LibraryContent(
     onDelete: (Song) -> Unit,
     onPickArtistImage: (String) -> Unit,
     onPickPlaylistCover: (String) -> Unit,
-    onDetailActiveChanged: (Boolean) -> Unit = {}
+    onDetailActiveChanged: (Boolean) -> Unit = {},
 ) {
     var destination by remember { mutableStateOf<LibraryDestination>(LibraryDestination.Tabs) }
     val favorites by FavoritesManager.ids.collectAsState()
@@ -108,7 +108,7 @@ fun LibraryContent(
                 onPlaySongs = onPlaySongs,
                 onAddNext = onAddNext,
                 onAddToEnd = onAddToEnd,
-                onDelete = onDelete
+                onDelete = onDelete,
             )
             return
         }
@@ -148,7 +148,7 @@ fun LibraryContent(
         }
         is LibraryDestination.PlaylistDetail -> {
             val playlistSongs = remember(dest.playlist, songs) {
-                dest.playlist.songIds.mapNotNull { id -> songs.firstOrNull { it.id == id } }
+                dest.playlist.songIds.mapNotNull { id -> songs.firstOrNull { (songId) -> songId == id } }
             }
             val firstSongId = playlistSongs.firstOrNull()?.id
             val customImages by PlaylistImageManager.customImages.collectAsState()
@@ -295,7 +295,7 @@ fun AlphabetIndexBar(
                     onDragStart = { offset ->
                         touchY = offset.y
                         val totalHeight = size.height.toFloat().coerceAtLeast(1f)
-                        val index = (offset.y / totalHeight * alphabet.size).toInt().coerceIn(0, alphabet.size - 1)
+                        val index = ((offset.y / totalHeight) * alphabet.size).toInt().coerceIn(0, alphabet.size - 1)
                         val letter = alphabet[index]
                         activeLetter = letter
                         val targetIndex = songs.indexOfFirst {
@@ -310,7 +310,7 @@ fun AlphabetIndexBar(
                         change.consume()
                         touchY = change.position.y
                         val totalHeight = size.height.toFloat().coerceAtLeast(1f)
-                        val index = (change.position.y / totalHeight * alphabet.size).toInt().coerceIn(0, alphabet.size - 1)
+                        val index = ((change.position.y / totalHeight) * alphabet.size).toInt().coerceIn(0, alphabet.size - 1)
                         val letter = alphabet[index]
                         activeLetter = letter
                         val targetIndex = songs.indexOfFirst {
@@ -375,6 +375,7 @@ fun SongList(
     onDelete: (Song) -> Unit
 ) {
     val listState = rememberLazyListState()
+    val bottomBarPad = LocalBottomBarContentPadding.current
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -382,7 +383,12 @@ fun SongList(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(end = if (songs.size > 8) 28.dp else 0.dp),
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+            contentPadding = PaddingValues(
+                start = 4.dp,
+                top = 4.dp,
+                end = 4.dp,
+                bottom = 4.dp + bottomBarPad
+            ),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
@@ -394,8 +400,7 @@ fun SongList(
                     onToggleFavorite = { FavoritesManager.toggle(song.id) },
                     onPlayNext = { onAddNext(song) },
                     onAddToEnd = { onAddToEnd(song) },
-                    onDelete = { onDelete(song) }
-                )
+                ) { onDelete(song) }
             }
         }
 
@@ -403,7 +408,9 @@ fun SongList(
             AlphabetIndexBar(
                 songs = songs,
                 listState = listState,
-                modifier = Modifier.align(Alignment.CenterEnd)
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(bottom = bottomBarPad)
             )
         }
     }
@@ -420,12 +427,12 @@ private fun SongRow(
     onAddToEnd: () -> Unit,
     onDelete: () -> Unit
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    var showAddToPlaylist by remember { mutableStateOf(false) }
-    var showTagEditor by remember { mutableStateOf(false) }
+    var menuExpanded by remember { mutableStateOf(value = false) }
+    var showAddToPlaylist by remember { mutableStateOf(value = false) }
+    var showTagEditor by remember { mutableStateOf(value = false) }
 
     if (showAddToPlaylist) {
-        AddToPlaylistDialog(songId = song.id, onDismiss = { showAddToPlaylist = false })
+        AddToPlaylistDialog(songId = song.id) { showAddToPlaylist = false }
     }
 
     if (showTagEditor) {
@@ -471,9 +478,9 @@ private fun SongRow(
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        containerColor = liquidGlassMenuContainerColor(),
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                        border = liquidGlassBorder()
                     ) {
                         DropdownMenuItem(
                             text = { Text(if (isFavorite) "Quitar de favoritos" else "Añadir a favoritos") },
@@ -555,10 +562,16 @@ fun AddToPlaylistDialog(songId: Long, onDismiss: () -> Unit) {
 
 @Composable
 private fun AlbumGrid(albums: List<AlbumInfo>, onClick: (AlbumInfo) -> Unit) {
+    val bottomBarPad = LocalBottomBarContentPadding.current
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 140.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            top = 12.dp,
+            end = 12.dp,
+            bottom = 12.dp + bottomBarPad
+        ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -596,14 +609,14 @@ private fun ArtistAvatar(
     var bitmap by remember(customPath) { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(customPath) {
-        if (customPath != null) {
-            bitmap = withContext(Dispatchers.IO) {
+        bitmap = if (customPath != null) {
+            withContext(Dispatchers.IO) {
                 runCatching {
                     android.graphics.BitmapFactory.decodeFile(customPath)?.asImageBitmap()
                 }.getOrNull()
             }
         } else {
-            bitmap = null
+            null
         }
     }
 
@@ -632,9 +645,15 @@ private fun ArtistList(
     onClick: (ArtistInfo) -> Unit,
     onPickImage: (String) -> Unit
 ) {
+    val bottomBarPad = LocalBottomBarContentPadding.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(
+            start = 4.dp,
+            top = 4.dp,
+            end = 4.dp,
+            bottom = 4.dp + bottomBarPad
+        ),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         items(artists, key = { it.name }) { artist ->
@@ -666,9 +685,9 @@ private fun ArtistList(
                         DropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            containerColor = liquidGlassMenuContainerColor(),
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                            border = liquidGlassBorder()
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Cambiar foto del artista") },
@@ -696,9 +715,15 @@ private fun ArtistList(
 
 @Composable
 private fun FolderList(folders: List<FolderInfo>, onClick: (FolderInfo) -> Unit) {
+    val bottomBarPad = LocalBottomBarContentPadding.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(
+            start = 4.dp,
+            top = 4.dp,
+            end = 4.dp,
+            bottom = 4.dp + bottomBarPad
+        ),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         items(folders, key = { it.path }) { folder ->
@@ -730,14 +755,14 @@ private fun PlaylistCover(
     var bitmap by remember(customPath) { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(customPath) {
-        if (customPath != null) {
-            bitmap = withContext(Dispatchers.IO) {
+        bitmap = if (customPath != null) {
+            withContext(Dispatchers.IO) {
                 runCatching {
                     android.graphics.BitmapFactory.decodeFile(customPath)?.asImageBitmap()
                 }.getOrNull()
             }
         } else {
-            bitmap = null
+            null
         }
     }
 
@@ -830,9 +855,15 @@ fun PlaylistSection(
                 )
             }
         } else {
+            val bottomBarPad = LocalBottomBarContentPadding.current
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(
+                    start = 4.dp,
+                    top = 4.dp,
+                    end = 4.dp,
+                    bottom = 4.dp + bottomBarPad
+                ),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 items(playlists, key = { it.name }) { playlist ->
@@ -901,9 +932,9 @@ fun PlaylistSection(
                                 DropdownMenu(
                                     expanded = menuExpanded,
                                     onDismissRequest = { menuExpanded = false },
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    containerColor = liquidGlassMenuContainerColor(),
                                     shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                                    border = liquidGlassBorder()
                                 ) {
                                     DropdownMenuItem(
                                         text = { Text("Cambiar nombre") },
@@ -983,7 +1014,7 @@ private fun RenamePlaylistDialog(oldName: String, onDismiss: () -> Unit, onRenam
             )
         },
         confirmButton = {
-            TextButton(onClick = { onRename(name) }, enabled = name.isNotBlank() && name != oldName) {
+            TextButton(onClick = { onRename(name) }, enabled = name.isNotBlank() && (name != oldName)) {
                 Text("Guardar")
             }
         },
@@ -1066,9 +1097,9 @@ private fun DetailScreen(
                     DropdownMenu(
                         expanded = coverMenuExpanded,
                         onDismissRequest = { coverMenuExpanded = false },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        containerColor = liquidGlassMenuContainerColor(),
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                        border = liquidGlassBorder()
                     ) {
                         DropdownMenuItem(
                             text = { Text("Cambiar carátula") },
@@ -1096,9 +1127,9 @@ private fun DetailScreen(
                 DropdownMenu(
                     expanded = sortMenuExpanded,
                     onDismissRequest = { sortMenuExpanded = false },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    containerColor = liquidGlassMenuContainerColor(),
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                    border = liquidGlassBorder()
                 ) {
                     val options = listOf(
                         SongSortOption.TRACK_ASC,
@@ -1122,11 +1153,17 @@ private fun DetailScreen(
         }
 
         val listState = rememberLazyListState()
+        val bottomBarPad = LocalBottomBarContentPadding.current
 
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+            contentPadding = PaddingValues(
+                start = 4.dp,
+                top = 4.dp,
+                end = 4.dp,
+                bottom = 4.dp + bottomBarPad
+            ),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             // Item 0: Banner integrado dentro de la lista con degradado difuminado desde la parte superior
@@ -1280,9 +1317,15 @@ private fun HistorySection(
         )
     }
 
+    val bottomBarPad = LocalBottomBarContentPadding.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            top = 16.dp,
+            end = 16.dp,
+            bottom = 16.dp + bottomBarPad
+        ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -1468,24 +1511,24 @@ fun LibraryTabRow(
         }
     }
 
-    Surface(
-        modifier = Modifier
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = 0.2f),
-                shape = CircleShape
-            ),
+    LiquidGlassSurface(
         shape = CircleShape,
-        color = Color(0x551E1E22),
-        shadowElevation = 12.dp
+        elevation = 14.dp
     ) {
+        val colorScheme = MaterialTheme.colorScheme
+        val isDark = colorScheme.background.luminance() < 0.5f
+        val activeColor = colorScheme.primary
+        val inactiveColor = colorScheme.onSurface.copy(alpha = 0.85f)
+        val activeBg = colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.16f)
+        val activeBorder = colorScheme.primary.copy(alpha = if (isDark) 0.45f else 0.35f)
+
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
             LazyRow(
                 state = listState,
                 modifier = Modifier
-                    .wrapContentWidth()
+                    .weight(1f, fill = false)
                     .padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(horizontal = 4.dp),
@@ -1493,14 +1536,15 @@ fun LibraryTabRow(
             ) {
                 itemsIndexed(tabs) { _, item ->
                     val selected = item.tab == selectedTab
-                    val activeColor = MaterialTheme.colorScheme.primary
-                    val inactiveColor = Color.White.copy(alpha = 0.9f)
-                    val activeBg = Color(0xFF2C2C32)
 
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(if (selected) activeBg else Color.Transparent)
+                            .then(
+                                if (selected) Modifier.border(1.dp, activeBorder, CircleShape)
+                                else Modifier
+                            )
                             .clickable {
                                 onTabSelected(item.tab)
                                 onClose()
@@ -1537,7 +1581,7 @@ fun LibraryTabRow(
                 Icon(
                     imageVector = PlayerIcons.Close,
                     contentDescription = "Cerrar",
-                    tint = Color.White.copy(alpha = 0.8f),
+                    tint = colorScheme.onSurface.copy(alpha = 0.80f),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -1545,14 +1589,31 @@ fun LibraryTabRow(
     }
 }
 
-@Preview(name = "Collapsed Pill Preview", showBackground = true)
+@Preview(name = "Menú Desplegable (Oscuro)", showBackground = true)
 @Composable
 fun LibraryTabRowPreview() {
-    MiFiTheme {
+    MiFiTheme(darkTheme = true) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color.Black)
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            var selected by remember { mutableStateOf(LibraryTab.CANCIONES) }
+            LibraryTabRow(selectedTab = selected, onTabSelected = { selected = it })
+        }
+    }
+}
+
+@Preview(name = "Menú Desplegable (Claro)", showBackground = true)
+@Composable
+fun LibraryTabRowLightPreview() {
+    MiFiTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
                 .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {

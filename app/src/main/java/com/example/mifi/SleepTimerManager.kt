@@ -9,11 +9,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 object SleepTimerManager {
     val remainingMs = MutableStateFlow(0L)
-    val isActive = MutableStateFlow(false)
-    val stopAtEndOfSong = MutableStateFlow(false)
+    val isActive = MutableStateFlow(value = false)
+    val stopAtEndOfSong = MutableStateFlow(value = false)
 
     private var timerJob: Job? = null
     private var currentListener: Player.Listener? = null
@@ -30,7 +31,7 @@ object SleepTimerManager {
 
         timerJob = scope.launch {
             val startTime = System.currentTimeMillis()
-            while (isActive.value && remainingMs.value > 0L) {
+            while ((isActive.value) && (remainingMs.value > 0L)) {
                 val elapsed = System.currentTimeMillis() - startTime
                 val left = (duration - elapsed).coerceAtLeast(0L)
                 remainingMs.value = left
@@ -39,7 +40,7 @@ object SleepTimerManager {
                     stopTimer(player)
                     break
                 }
-                delay(1000L)
+                delay(1.seconds)
             }
         }
     }
@@ -51,7 +52,7 @@ object SleepTimerManager {
 
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                if (stopAtEndOfSong.value && isActive.value) {
+                if ((stopAtEndOfSong.value) && (isActive.value)) {
                     player?.pause()
                     stopTimer(player)
                 }

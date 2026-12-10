@@ -2,6 +2,7 @@ package com.example.mifi
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 
 object CrossfadeManager {
@@ -18,6 +19,6 @@ object CrossfadeManager {
     fun setDuration(sec: Int) {
         val clamped = sec.coerceIn(0, 12)
         durationSec.value = clamped
-        prefs?.edit()?.putInt("duration_sec", clamped)?.apply()
+        prefs?.edit { putInt("duration_sec", clamped) }
     }
 }

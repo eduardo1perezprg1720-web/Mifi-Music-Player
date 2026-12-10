@@ -3,6 +3,7 @@ package com.example.mifi
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -19,10 +20,10 @@ object ArtistImageManager {
         prefs = appContext.getSharedPreferences("artist_images", Context.MODE_PRIVATE)
         imagesDir = File(appContext.filesDir, "artist_avatars").apply { mkdirs() }
 
-        val allEntries = prefs?.all.orEmpty()
         val map = mutableMapOf<String, String>()
-        for ((k, v) in allEntries) {
-            if (v is String) map[k] = v
+        for ((k, v) in prefs?.all.orEmpty()) {
+            val path = (v as? String) ?: continue
+            map[k] = path
         }
         customImages.value = map
     }
@@ -40,8 +41,8 @@ object ArtistImageManager {
             }
 
             val path = file.absolutePath
-            prefs?.edit()?.putString(artistName, path)?.apply()
-            customImages.value = customImages.value + (artistName to path)
+            prefs?.edit { putString(artistName, path) }
+            customImages.value += (artistName to path)
         }
     }
 
@@ -50,7 +51,7 @@ object ArtistImageManager {
         if (path != null) {
             runCatching { File(path).delete() }
         }
-        prefs?.edit()?.remove(artistName)?.apply()
-        customImages.value = customImages.value - artistName
+        prefs?.edit { remove(artistName) }
+        customImages.value -= artistName
     }
 }

@@ -10,9 +10,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -22,13 +22,20 @@ object UpdateChecker {
     suspend fun checkForUpdate(
         context: Context,
         currentVersion: String,
-        onNewVersionAvailable: (String, String) -> Unit
+        onNewVersionAvailable: (String, String) -> Unit,
     ) {
+        val releasesUrl = Uri.Builder()
+            .scheme("https")
+            .authority("api.github.com")
+            .appendEncodedPath("repos/eduardo1perezprg1720-web/Mifi-Music-Player/releases")
+            .build()
+            .toString()
+
         withContext(Dispatchers.IO) {
             runCatching {
-                val url = URL("https://api.github.com/repos/eduardo1perezprg1720-web/Mifi-Music-Player/releases")
+                val url = URL(releasesUrl)
                 val connection = url.openConnection() as HttpURLConnection
-                connection.setRequestProperty("User-Agent", "MiFi-App")
+                connection.setRequestProperty("User-Agent", "MiFi-App (${context.packageName})")
                 connection.connectTimeout = 5000
                 connection.readTimeout = 5000
 
@@ -62,7 +69,7 @@ object UpdateChecker {
                     }
 
                     // Ordenar las versiones superiores de forma ascendente para seleccionar la versión siguiente inmediata
-                    newerReleases.sortWith { r1, r2 -> compareVersions(r1.version, r2.version) }
+                    newerReleases.sortWith { (v1, _), (v2, _) -> compareVersions(v1, v2) }
 
                     val nextRelease = newerReleases.firstOrNull()
                     if (nextRelease != null) {
@@ -96,7 +103,7 @@ object UpdateChecker {
         if (!context.packageManager.canRequestPackageInstalls()) {
             val settingsIntent = Intent(
                 android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}")
+                "package:${context.packageName}".toUri(),
             ).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -109,7 +116,7 @@ object UpdateChecker {
         val file = File(appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
         if (file.exists()) file.delete()
 
-        val request = DownloadManager.Request(Uri.parse(urlOrApk)).apply {
+        val request = DownloadManager.Request(urlOrApk.toUri()).apply {
             setTitle("Actualizando MiFi")
             setDescription("Descargando nueva versión...")
             setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -137,12 +144,12 @@ object UpdateChecker {
             appContext.registerReceiver(
                 onComplete,
                 IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-                Context.RECEIVER_EXPORTED
+                Context.RECEIVER_EXPORTED,
             )
         } else {
             appContext.registerReceiver(
                 onComplete,
-                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
             )
         }
     }
@@ -152,7 +159,7 @@ object UpdateChecker {
         if (!context.packageManager.canRequestPackageInstalls()) {
             val settingsIntent = Intent(
                 android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}")
+                "package:${context.packageName}".toUri(),
             ).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -162,7 +169,7 @@ object UpdateChecker {
         val uri: Uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
-            file
+            file,
         )
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
@@ -185,7 +192,7 @@ object UpdateChecker {
     }
 
     private fun openReleaseUrl(context: Context, url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)

@@ -30,7 +30,7 @@ fun AlbumArtThumbnail(
     songId: Long,
     size: Dp,
     modifier: Modifier = Modifier,
-    pixels: Int = 256
+    pixels: Int = 256,
 ) {
     val context = LocalContext.current
     var bitmap by remember(songId) { mutableStateOf<ImageBitmap?>(null) }
@@ -39,7 +39,7 @@ fun AlbumArtThumbnail(
         bitmap = withContext(Dispatchers.IO) {
             runCatching {
                 val uri = ContentUris.withAppendedId(
-                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId,
                 )
                 context.contentResolver.loadThumbnail(uri, Size(pixels, pixels), null)
                     .asImageBitmap()
@@ -51,14 +51,14 @@ fun AlbumArtThumbnail(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         bitmap?.let {
             Image(
                 it,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -69,13 +69,14 @@ fun rememberSongThumbnail(songId: Long?, pixels: Int = 256): ImageBitmap? {
     val context = LocalContext.current
     var bitmap by remember(songId) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(songId) {
-        if (songId == null) {
-            bitmap = null
+        bitmap = if (songId == null) {
+            null
         } else {
-            bitmap = withContext(Dispatchers.IO) {
+            withContext(Dispatchers.IO) {
                 runCatching {
                     val uri = ContentUris.withAppendedId(
-                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                        songId,
                     )
                     context.contentResolver.loadThumbnail(uri, Size(pixels, pixels), null)
                         .asImageBitmap()

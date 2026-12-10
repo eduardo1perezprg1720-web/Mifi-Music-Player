@@ -70,7 +70,7 @@ object AlbumArtThemeManager {
                         surfaceContainer = surfaceContainerVal,
                         surfaceContainerHigh = surfaceContainerHighVal,
                         surfaceContainerHighest = surfaceContainerHighestVal,
-                        outline = outline
+                        outline = outline,
                     )
                 } else {
                     lightColorScheme(
@@ -91,7 +91,7 @@ object AlbumArtThemeManager {
                         surfaceContainer = surfaceContainerVal,
                         surfaceContainerHigh = surfaceContainerHighVal,
                         surfaceContainerHighest = surfaceContainerHighestVal,
-                        outline = outline
+                        outline = outline,
                     )
                 }
                 scheme.value = newScheme

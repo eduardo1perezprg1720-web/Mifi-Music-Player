@@ -26,9 +26,21 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {
+
+    private val serviceJob = SupervisorJob()
+    private val serviceScope = CoroutineScope(Dispatchers.Main + serviceJob)
+    private var trackingJob: Job? = null
+    private var currentPlayingSongId: Long? = null
+    private var hasRecordedCurrentSong = false
 
     private var mediaLibrarySession: MediaLibrarySession? = null
     private lateinit var player: ExoPlayer
@@ -42,7 +54,7 @@ class PlaybackService : MediaLibraryService() {
     private val librarySessionCallback = object : MediaLibrarySession.Callback {
         override fun onConnect(
             session: MediaSession,
-            controller: MediaSession.ControllerInfo
+            controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
             val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                 .build()
@@ -64,7 +76,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onMediaButtonEvent(
             session: MediaSession,
             controllerInfo: MediaSession.ControllerInfo,
-            intent: Intent
+            intent: Intent,
         ): Boolean {
             val keyEvent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
@@ -72,7 +84,7 @@ class PlaybackService : MediaLibraryService() {
                 @Suppress("DEPRECATION")
                 intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
             }
-            if (keyEvent != null && keyEvent.action == KeyEvent.ACTION_DOWN) {
+            if ((keyEvent != null) && (keyEvent.action == KeyEvent.ACTION_DOWN)) {
                 when (keyEvent.keyCode) {
                     KeyEvent.KEYCODE_MEDIA_NEXT,
                     KeyEvent.KEYCODE_MEDIA_STEP_FORWARD,
@@ -179,6 +191,23 @@ class PlaybackService : MediaLibraryService() {
 
         ListeningHistoryManager.init(applicationContext)
 
+        trackingJob = serviceScope.launch {
+            while (true) {
+                delay(1000L)
+                if (::player.isInitialized && player.isPlaying) {
+                    val duration = player.duration
+                    val position = player.currentPosition
+                    val songId = currentPlayingSongId
+                    if (songId != null && !hasRecordedCurrentSong && duration > 0) {
+                        if (position >= duration * 0.8) {
+                            hasRecordedCurrentSong = true
+                            ListeningHistoryManager.recordPlay(songId)
+                        }
+                    }
+                }
+            }
+        }
+
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 EqualizerManager.attach(applicationContext, audioSessionId)
@@ -189,9 +218,8 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                mediaItem?.mediaId?.toLongOrNull()?.let { songId ->
-                    ListeningHistoryManager.recordPlay(songId)
-                }
+                currentPlayingSongId = mediaItem?.mediaId?.toLongOrNull()
+                hasRecordedCurrentSong = false
             }
         })
 
@@ -215,17 +243,18 @@ class PlaybackService : MediaLibraryService() {
     private fun updateOutputDeviceLabel() {
         val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
         val activeDevice = devices.firstOrNull {
-            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) ||
-                    it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
-                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) ||
+                ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) && (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)) ||
+                (it.type == AudioDeviceInfo.TYPE_USB_DEVICE) ||
+                (it.type == AudioDeviceInfo.TYPE_USB_HEADSET) ||
+                (it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET) ||
+                (it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
         }
         PlaybackInfo.outputDevice.value = activeDevice?.productName?.toString() ?: "Dispositivo de audio activo"
         PlaybackInfo.deviceSampleRates.value = activeDevice?.sampleRates
+            ?.asSequence()
             ?.sorted()
-            ?.joinToString(", ") { "${it / 1000.0}".trimEnd('0').trimEnd('.') }
+            ?.joinToString(", ") { (it / 1000.0).toString().trimEnd('0').trimEnd('.') }
             ?.let { if (it.isEmpty()) "no reportadas" else "$it kHz" }
             ?: ""
     }
@@ -241,6 +270,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        serviceJob.cancel()
         audioManager.unregisterAudioDeviceCallback(deviceCallback)
         EqualizerManager.release()
         ReplayGainManager.player = null
@@ -264,6 +294,7 @@ private fun codecName(mime: String?): String = when (mime) {
     else -> mime?.substringAfter("/") ?: "?"
 }
 
+@OptIn(UnstableApi::class)
 private fun encodingName(encoding: Int): String = when (encoding) {
     C.ENCODING_PCM_16BIT -> "PCM 16 bits (CD Quality)"
     C.ENCODING_PCM_24BIT -> "PCM 24 bits (Hi-Res Lossless)"
@@ -273,6 +304,6 @@ private fun encodingName(encoding: Int): String = when (encoding) {
 }
 
 private fun khz(hz: Int): HzString =
-    if (hz % 1000 == 0) "${hz / 1000}" else "%.1f".format(hz / 1000.0)
+    if (hz % 1000 == 0) (hz / 1000).toString() else "%.1f".format(hz / 1000.0)
 
 private typealias HzString = String

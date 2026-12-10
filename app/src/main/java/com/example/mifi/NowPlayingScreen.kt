@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -51,9 +52,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
@@ -63,7 +62,7 @@ fun WaveformSlider(
     onValueChangeFinished: () -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
     dominantColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val maxValue = valueRange.endInclusive.coerceAtLeast(1f)
     val currentValue = value.coerceIn(0f, maxValue)
@@ -72,7 +71,7 @@ fun WaveformSlider(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Canvas(
             modifier = Modifier
@@ -153,7 +152,7 @@ fun WaveformSlider(
 @Composable
 fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
     val ui = rememberPlayerUiState(controller)
-    var isSeeking by remember { mutableStateOf(false) }
+    var isSeeking by remember { mutableStateOf(value = false) }
     var seekValue by remember { mutableFloatStateOf(0f) }
     val favorites by FavoritesManager.ids.collectAsState()
 
@@ -162,15 +161,15 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
 
     val metadata = ui.mediaItem?.mediaMetadata
     val currentId = ui.mediaItem?.mediaId?.toLongOrNull()
-    val isFavorite = currentId != null && currentId in favorites
+    val isFavorite = (currentId != null) && (currentId in favorites)
 
     val audioSource by PlaybackInfo.source.collectAsState()
     val outputDevice by PlaybackInfo.outputDevice.collectAsState()
 
     val context = LocalContext.current
-    var showLyrics by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(value = false) }
     var lyricsResult by remember { mutableStateOf<LyricsResult?>(null) }
-    var isLoadingLyrics by remember { mutableStateOf(false) }
+    var isLoadingLyrics by remember { mutableStateOf(value = false) }
 
     LaunchedEffect(ui.mediaItem?.mediaId) {
         isLoadingLyrics = true
@@ -178,14 +177,14 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
         isLoadingLyrics = false
     }
 
-    var showQueue by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(value = false) }
     if (showQueue) {
-        QueueScreen(controller, ui, dominantColor = dominantColor, onDismiss = { showQueue = false })
+        QueueScreen(controller, ui, dominantColor = dominantColor) { showQueue = false }
     }
 
-    var showAddToPlaylist by remember { mutableStateOf(false) }
-    if (showAddToPlaylist && currentId != null) {
-        AddToPlaylistDialog(songId = currentId, onDismiss = { showAddToPlaylist = false })
+    var showAddToPlaylist by remember { mutableStateOf(value = false) }
+    if ((showAddToPlaylist) && (currentId != null)) {
+        AddToPlaylistDialog(songId = currentId) { showAddToPlaylist = false }
     }
 
     val isShuffleActive = ui.shuffle
@@ -321,12 +320,12 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                         animationSpec = tween(durationMillis = 400),
                                         label = "TabletArtCrossfade"
                                     ) { art ->
-                                        if (art != null) {
+                                        art?.let {
                                             Image(
-                                                bitmap = art,
+                                                bitmap = it,
                                                 contentDescription = "Carátula",
                                                 contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize()
+                                                modifier = Modifier.fillMaxSize(),
                                             )
                                         }
                                     }
@@ -508,8 +507,9 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                             onClick = { if (ui.isPlaying) controller.pause() else controller.play() },
                                             shape = CircleShape,
                                             color = dominantColor.copy(alpha = 0.90f),
-                                            modifier = Modifier.size(76.dp),
-                                            shadowElevation = 8.dp
+                                            modifier = Modifier
+                                                .size(76.dp)
+                                                .shadow(8.dp, CircleShape)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
@@ -653,12 +653,12 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                             animationSpec = tween(durationMillis = 400),
                                             label = "MainArtCrossfade"
                                         ) { art ->
-                                            if (art != null) {
+                                            art?.let {
                                                 Image(
-                                                    bitmap = art,
+                                                    bitmap = it,
                                                     contentDescription = null,
                                                     contentScale = ContentScale.Crop,
-                                                    modifier = Modifier.fillMaxSize()
+                                                    modifier = Modifier.fillMaxSize(),
                                                 )
                                             }
                                         }
@@ -786,8 +786,9 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                     onClick = { if (ui.isPlaying) controller.pause() else controller.play() },
                                     shape = CircleShape,
                                     color = dominantColor.copy(alpha = 0.90f),
-                                    modifier = Modifier.size(70.dp),
-                                    shadowElevation = 8.dp
+                                    modifier = Modifier
+                                        .size(70.dp)
+                                        .shadow(8.dp, CircleShape)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
@@ -916,12 +917,12 @@ private fun LyricsView(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(vertical = 24.dp)
                 ) {
-                    items(lyricsResult.lines) { line ->
+                    items(lyricsResult.lines) { (_, text) ->
                         Text(
-                            text = line.text,
+                            text = text,
                             style = MaterialTheme.typography.bodyMedium,
                             color = onSurface,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -929,7 +930,7 @@ private fun LyricsView(
             else -> {
                 val lines = lyricsResult.lines
                 val activeIndex = remember(lines, positionMs) {
-                    lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
+                    lines.indexOfLast { (timeMs, _) -> timeMs <= positionMs }.coerceAtLeast(0)
                 }
                 val listState = rememberLazyListState()
 

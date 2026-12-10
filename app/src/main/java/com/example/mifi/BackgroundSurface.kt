@@ -13,7 +13,7 @@ fun BackgroundSurface(modifier: Modifier = Modifier, content: @Composable BoxSco
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background),
     ) {
         content()
     }

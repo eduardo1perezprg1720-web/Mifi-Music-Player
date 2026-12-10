@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 fun TagEditorDialog(
     song: Song,
     onDismiss: () -> Unit,
-    onSongUpdated: () -> Unit
+    onSongUpdated: () -> Unit,
 ) {
     val context = LocalContext.current
     var title by remember { mutableStateOf(song.title) }
@@ -27,7 +27,7 @@ fun TagEditorDialog(
     var album by remember { mutableStateOf(song.album) }
 
     val writeLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult()
+        ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             onSongUpdated()
@@ -52,7 +52,7 @@ fun TagEditorDialog(
                 onDismiss()
             } catch (e: RecoverableSecurityException) {
                 writeLauncher.launch(
-                    IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build()
+                    IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build(),
                 )
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -70,21 +70,21 @@ fun TagEditorDialog(
                     onValueChange = { title = it },
                     label = { Text("Título") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = artist,
                     onValueChange = { artist = it },
                     label = { Text("Artista") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = album,
                     onValueChange = { album = it },
                     label = { Text("Álbum") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
@@ -97,6 +97,6 @@ fun TagEditorDialog(
             TextButton(onClick = onDismiss) {
                 Text("Cancelar")
             }
-        }
+        },
     )
 }

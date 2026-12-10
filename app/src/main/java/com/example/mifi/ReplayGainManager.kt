@@ -3,6 +3,7 @@ package com.example.mifi
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.OptIn
+import androidx.core.content.edit
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -14,7 +15,7 @@ import kotlin.math.pow
 
 @OptIn(UnstableApi::class)
 object ReplayGainManager {
-    val enabled = MutableStateFlow(true)
+    val enabled = MutableStateFlow(value = true)
 
     var player: Player? = null
     private var prefs: SharedPreferences? = null
@@ -28,7 +29,7 @@ object ReplayGainManager {
 
     fun setEnabled(value: Boolean) {
         enabled.value = value
-        prefs?.edit()?.putBoolean("enabled", value)?.apply()
+        prefs?.edit { putBoolean("enabled", value) }
         apply()
     }
 
@@ -40,7 +41,7 @@ object ReplayGainManager {
     private fun apply() {
         val p = player ?: return
         val gain = lastGainDb
-        if (enabled.value && gain != null) {
+        if ((enabled.value) && (gain != null)) {
             // Solo atenuamos: el volumen del reproductor no puede pasar de 1.0
             p.volume = min(1.0, 10.0.pow(gain / 20.0)).toFloat()
             PlaybackInfo.gain.value = "ReplayGain: %+.1f dB".format(gain)
@@ -54,16 +55,14 @@ object ReplayGainManager {
         var trackGain: Double? = null
         var albumGain: Double? = null
         for (group in tracks.groups) {
-            if (group.type != C.TRACK_TYPE_AUDIO || !group.isSelected) continue
+            if ((group.type != C.TRACK_TYPE_AUDIO) || (!group.isSelected)) continue
             for (i in 0 until group.length) {
                 val metadata = group.getTrackFormat(i).metadata ?: continue
                 for (j in 0 until metadata.length()) {
-                    val entry = metadata.get(j)
-                    if (entry is VorbisComment) {
-                        when (entry.key.uppercase()) {
-                            "REPLAYGAIN_TRACK_GAIN" -> trackGain = parseDb(entry.value)
-                            "REPLAYGAIN_ALBUM_GAIN" -> albumGain = parseDb(entry.value)
-                        }
+                    val entry = (metadata[j] as? VorbisComment) ?: continue
+                    when (entry.key.uppercase()) {
+                        "REPLAYGAIN_TRACK_GAIN" -> trackGain = parseDb(entry.value)
+                        "REPLAYGAIN_ALBUM_GAIN" -> albumGain = parseDb(entry.value)
                     }
                 }
             }

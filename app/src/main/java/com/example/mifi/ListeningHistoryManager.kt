@@ -2,6 +2,7 @@ package com.example.mifi
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
 import java.time.LocalDate
@@ -16,12 +17,12 @@ data class WeekSummary(
     val topSong: Song?,
     val topArtist: String?,
     val songPlays: Int,
-    val artistPlays: Int
+    val artistPlays: Int,
 )
 
 data class MonthSummary(
     val monthName: String,
-    val weeks: List<WeekSummary>
+    val weeks: List<WeekSummary>,
 )
 
 object ListeningHistoryManager {
@@ -51,7 +52,7 @@ object ListeningHistoryManager {
                 if (parts.size == 2) {
                     val id = parts[0].toLongOrNull()
                     val ts = parts[1].toLongOrNull()
-                    if (id != null && ts != null) PlayEvent(id, ts) else null
+                    if ((id != null) && (ts != null)) PlayEvent(id, ts) else null
                 } else null
             }
         playEvents.value = events
@@ -59,9 +60,9 @@ object ListeningHistoryManager {
         val countsMap = mutableMapOf<Long, Int>()
         p.all.forEach { (key, value) ->
             if (key.startsWith("count_")) {
-                val id = key.removePrefix("count_").toLongOrNull()
+                val id = key.removePrefix("count_").toLongOrNull() ?: return@forEach
                 val count = (value as? Int) ?: 0
-                if (id != null) countsMap[id] = count
+                countsMap[id] = count
             }
         }
         playCounts.value = countsMap
@@ -71,21 +72,21 @@ object ListeningHistoryManager {
         val p = prefs ?: return
         val now = System.currentTimeMillis()
 
-        val currentRecent = recentSongIds.value.filter { it != songId }.toMutableList()
+        val currentRecent = recentSongIds.value.asSequence().filter { it != songId }.toMutableList()
         currentRecent.add(0, songId)
         val trimmedRecent = currentRecent.take(100)
         recentSongIds.value = trimmedRecent
-        p.edit().putString("recent_ids", trimmedRecent.joinToString(",")).apply()
+        p.edit { putString("recent_ids", trimmedRecent.joinToString(",")) }
 
         val currentEvents = playEvents.value.toMutableList()
         currentEvents.add(0, PlayEvent(songId, now))
         val trimmedEvents = currentEvents.take(1000)
         playEvents.value = trimmedEvents
-        val eventsString = trimmedEvents.joinToString(",") { "${it.songId}:${it.timestamp}" }
-        p.edit().putString("play_events", eventsString).apply()
+        val eventsString = trimmedEvents.joinToString(",") { (id, timestamp) -> "$id:$timestamp" }
+        p.edit { putString("play_events", eventsString) }
 
         val currentCount = p.getInt("count_$songId", 0) + 1
-        p.edit().putInt("count_$songId", currentCount).apply()
+        p.edit { putInt("count_$songId", currentCount) }
 
         val updatedMap = playCounts.value.toMutableMap()
         updatedMap[songId] = currentCount
@@ -94,7 +95,7 @@ object ListeningHistoryManager {
 
     fun clearHistory() {
         val p = prefs ?: return
-        p.edit().clear().apply()
+        p.edit { clear() }
         recentSongIds.value = emptyList()
         playEvents.value = emptyList()
         playCounts.value = emptyMap()
@@ -106,16 +107,16 @@ object ListeningHistoryManager {
         val songCountMap = mutableMapOf<Long, Int>()
         val artistCountMap = mutableMapOf<String, Int>()
 
-        for (event in events) {
-            songCountMap[event.songId] = (songCountMap[event.songId] ?: 0) + 1
-            val song = songs.firstOrNull { it.id == event.songId }
-            if (song != null && song.artist.isNotBlank()) {
+        for ((songId, _) in events) {
+            songCountMap[songId] = (songCountMap[songId] ?: 0) + 1
+            val song = songs.firstOrNull { (id) -> id == songId }
+            if ((song != null) && (song.artist.isNotBlank())) {
                 artistCountMap[song.artist] = (artistCountMap[song.artist] ?: 0) + 1
             }
         }
 
         val topSongId = songCountMap.maxByOrNull { it.value }?.key
-        val topSong = songs.firstOrNull { it.id == topSongId }
+        val topSong = songs.firstOrNull { (id) -> id == topSongId }
         val topSongPlays = topSongId?.let { songCountMap[it] } ?: 0
 
         val topArtist = artistCountMap.maxByOrNull { it.value }?.key
@@ -126,7 +127,7 @@ object ListeningHistoryManager {
 
     fun getCurrentWeekTop(songs: List<Song>): Pair<Pair<Song?, Int>, Pair<String?, Int>> {
         val now = System.currentTimeMillis()
-        val weekAgo = now - 7L * 24 * 60 * 60 * 1000
+        val weekAgo = now - (7L * 24 * 60 * 60 * 1000)
         val weekEvents = playEvents.value.filter { it.timestamp >= weekAgo }
         return computeTopForEvents(weekEvents, songs)
     }
@@ -153,12 +154,12 @@ object ListeningHistoryManager {
             java.time.Month.SEPTEMBER to "Septiembre",
             java.time.Month.OCTOBER to "Octubre",
             java.time.Month.NOVEMBER to "Noviembre",
-            java.time.Month.DECEMBER to "Diciembre"
+            java.time.Month.DECEMBER to "Diciembre",
         )
 
         val summaries = mutableListOf<MonthSummary>()
 
-        for ((yearMonth, monthEvents) in eventsByMonth.entries.sortedByDescending { it.key.first * 12 + it.key.second.value }) {
+        for ((yearMonth, monthEvents) in eventsByMonth.entries.sortedByDescending { (it.key.first * 12) + it.key.second.value }) {
             val (year, month) = yearMonth
             val monthName = "${monthNames[month] ?: month.name} $year"
 
@@ -166,7 +167,7 @@ object ListeningHistoryManager {
             val lengthOfMonth = LocalDate.of(year, month, 1).lengthOfMonth()
 
             for (w in 1..4) {
-                val startDay = (w - 1) * 7 + 1
+                val startDay = ((w - 1) * 7) + 1
                 val endDay = if (w == 4) lengthOfMonth else minOf(w * 7, lengthOfMonth)
 
                 val weekEvents = monthEvents.filter { event ->
@@ -183,8 +184,8 @@ object ListeningHistoryManager {
                         topSong = topSongPair.first,
                         topArtist = topArtistPair.first,
                         songPlays = topSongPair.second,
-                        artistPlays = topArtistPair.second
-                    )
+                        artistPlays = topArtistPair.second,
+                    ),
                 )
             }
             summaries.add(MonthSummary(monthName, weeks))

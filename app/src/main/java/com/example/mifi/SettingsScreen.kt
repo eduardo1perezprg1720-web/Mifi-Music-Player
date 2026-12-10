@@ -28,14 +28,14 @@ fun SettingsScreen(onClose: () -> Unit) {
     val version = remember { appVersion(context) }
     val outputDevice by PlaybackInfo.outputDevice.collectAsState()
 
-    var showSleepTimer by remember { mutableStateOf(false) }
+    var showSleepTimer by remember { mutableStateOf(value = false) }
     if (showSleepTimer) {
-        SleepTimerDialog(player = null, onDismiss = { showSleepTimer = false })
+        SleepTimerDialog(player = null) { showSleepTimer = false }
     }
 
-    var showCrossfade by remember { mutableStateOf(false) }
+    var showCrossfade by remember { mutableStateOf(value = false) }
     if (showCrossfade) {
-        CrossfadeDialog(onDismiss = { showCrossfade = false })
+        CrossfadeDialog { showCrossfade = false }
     }
 
     var isCheckingUpdate by remember { mutableStateOf(false) }
@@ -66,10 +66,12 @@ fun SettingsScreen(onClose: () -> Unit) {
             title = { Text("¡Nueva versión disponible! (v$newVer)") },
             text = { Text("Hay una nueva actualización de MiFi publicada en GitHub. ¿Deseas descargarla ahora?") },
             confirmButton = {
-                TextButton(onClick = {
-                    UpdateChecker.downloadAndInstall(context, url)
-                    updateDialogInfo = null
-                }) {
+                TextButton(
+                    onClick = {
+                        UpdateChecker.downloadAndInstall(context, url)
+                        updateDialogInfo = null
+                    },
+                ) {
                     Text("Descargar")
                 }
             },
@@ -77,7 +79,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                 TextButton(onClick = { updateDialogInfo = null }) {
                     Text("Más tarde")
                 }
-            }
+            },
         )
     }
 

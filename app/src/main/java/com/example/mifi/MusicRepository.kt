@@ -21,7 +21,7 @@ class MusicRepository(private val context: Context) {
             MediaStore.Audio.Media.MIME_TYPE,
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.DATA,
-            MediaStore.Audio.Media.TRACK
+            MediaStore.Audio.Media.TRACK,
         )
 
         // Solo música (no tonos ni notas de voz) y de al menos 30 s
@@ -31,7 +31,7 @@ class MusicRepository(private val context: Context) {
         val sortOrder = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
 
         context.contentResolver.query(
-            collection, projection, selection, selectionArgs, sortOrder
+            collection, projection, selection, selectionArgs, sortOrder,
         )?.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
             val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
@@ -61,7 +61,7 @@ class MusicRepository(private val context: Context) {
                     dateAdded = cursor.getLong(dateAddedCol),
                     folderPath = folderPath,
                     dataPath = dataPath,
-                    trackNumber = trackNumber
+                    trackNumber = trackNumber,
                 )
             }
         }

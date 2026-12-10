@@ -13,6 +13,7 @@ import androidx.media3.session.MediaController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 @Stable
 class PlayerUiState(controller: MediaController) {
@@ -51,7 +52,7 @@ fun rememberPlayerUiState(controller: MediaController): PlayerUiState {
     LaunchedEffect(controller) {
         while (true) {
             state.positionMs = controller.currentPosition
-            delay(500)
+            delay(500.milliseconds)
         }
     }
 
@@ -60,7 +61,8 @@ fun rememberPlayerUiState(controller: MediaController): PlayerUiState {
         state.art = if (id == null) null else withContext(Dispatchers.IO) {
             runCatching {
                 val uri = ContentUris.withAppendedId(
-                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    id,
                 )
                 context.contentResolver.loadThumbnail(uri, Size(1024, 1024), null)
                     .asImageBitmap()

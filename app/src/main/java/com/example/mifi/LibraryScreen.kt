@@ -6,7 +6,6 @@ import android.app.RecoverableSecurityException
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioManager
 import android.os.Build
 import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
@@ -14,9 +13,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +20,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -71,10 +66,12 @@ fun LibraryScreen() {
             title = { Text("¡Nueva versión disponible! (v$newVer)") },
             text = { Text("Hay una nueva actualización de MiFi publicada en GitHub. ¿Deseas descargarla ahora?") },
             confirmButton = {
-                TextButton(onClick = {
-                    UpdateChecker.downloadAndInstall(context, url)
-                    updateDialogInfo = null
-                }) {
+                TextButton(
+                    onClick = {
+                        UpdateChecker.downloadAndInstall(context, url)
+                        updateDialogInfo = null
+                    },
+                ) {
                     Text("Descargar")
                 }
             },
@@ -87,9 +84,9 @@ fun LibraryScreen() {
     }
 
     var showPlayer by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(value = false) }
     var selectedTab by remember { mutableStateOf(LibraryTab.CANCIONES) }
-    var isDetailActive by remember { mutableStateOf(false) }
+    var isDetailActive by remember { mutableStateOf(value = false) }
 
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
@@ -114,11 +111,11 @@ fun LibraryScreen() {
     ) { uri ->
         val artist = activeArtistForImage
         val playlist = activePlaylistForCover
-        if (uri != null && artist != null) {
+        if ((uri != null) && (artist != null)) {
             scope.launch {
                 ArtistImageManager.setCustomImage(context, artist, uri)
             }
-        } else if (uri != null && playlist != null) {
+        } else if ((uri != null) && (playlist != null)) {
             scope.launch {
                 PlaylistImageManager.setCustomImage(context, playlist, uri)
             }
@@ -146,8 +143,8 @@ fun LibraryScreen() {
 
     var hasPermission by remember {
         mutableStateOf(
-            isInspection || ContextCompat.checkSelfPermission(context, audioPermission) ==
-                    PackageManager.PERMISSION_GRANTED
+            isInspection || (ContextCompat.checkSelfPermission(context, audioPermission) ==
+                PackageManager.PERMISSION_GRANTED)
         )
     }
 
@@ -222,7 +219,7 @@ fun LibraryScreen() {
             songs = MusicRepository(context).loadSongs()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.POST_NOTIFICATIONS
+                    context, Manifest.permission.POST_NOTIFICATIONS,
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
                 notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -266,130 +263,146 @@ fun LibraryScreen() {
         controller?.let { NowPlayingScreen(it, onClose = { showPlayer = false }) }
     }
     if (showSettings) {
-        SettingsScreen(onClose = { showSettings = false })
+        SettingsScreen { showSettings = false }
     }
 
+    val backdropState = rememberLiquidGlassBackdropState()
+
     BackgroundSurface {
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            topBar = {
-                if (!isDetailActive) {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            scrolledContainerColor = Color.Transparent
-                        ),
-                        title = {
-                            if (searchOpen) {
-                                OutlinedTextField(
-                                    value = query,
-                                    onValueChange = { query = it },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .focusRequester(searchFocus),
-                                    placeholder = { Text("Buscar canción, álbum...") },
-                                    leadingIcon = { Icon(PlayerIcons.Search, contentDescription = null) },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(28.dp)
-                                )
-                            } else {
-                                Column {
-                                    Image(
-                                        painter = painterResource(R.drawable.logo_mifi),
-                                        contentDescription = "MiFi",
-                                        modifier = Modifier.height(28.dp)
+        CompositionLocalProvider(LocalLiquidGlassBackdrop provides backdropState) {
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                topBar = {
+                    if (!isDetailActive) {
+                        TopAppBar(
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.Transparent,
+                                scrolledContainerColor = Color.Transparent
+                            ),
+                            title = {
+                                if (searchOpen) {
+                                    OutlinedTextField(
+                                        value = query,
+                                        onValueChange = { query = it },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(searchFocus),
+                                        placeholder = { Text("Buscar canción, álbum...") },
+                                        leadingIcon = { Icon(PlayerIcons.Search, contentDescription = null) },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(28.dp)
                                     )
-                                    Text(
-                                        "v$version · ${songs.size} canciones",
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
+                                } else {
+                                    Column {
+                                        Image(
+                                            painter = painterResource(R.drawable.logo_mifi),
+                                            contentDescription = "MiFi",
+                                            modifier = Modifier.height(28.dp)
+                                        )
+                                        Text(
+                                            "v$version · ${songs.size} canciones",
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        actions = {
-                            if (searchOpen) {
-                                IconButton(onClick = { query = ""; searchOpen = false }) {
-                                    Icon(PlayerIcons.Close, contentDescription = "Cerrar búsqueda")
-                                }
-                            } else {
-                                if (selectedTab == LibraryTab.CANCIONES) {
-                                    Box {
-                                        IconButton(onClick = { sortMenuExpanded = true }) {
-                                            Icon(PlayerIcons.Sort, contentDescription = "Ordenar")
-                                        }
-                                        DropdownMenu(
-                                            expanded = sortMenuExpanded,
-                                            onDismissRequest = { sortMenuExpanded = false },
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                            shape = RoundedCornerShape(16.dp),
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                                        ) {
-                                            SongSortOption.entries.forEach { option ->
-                                                DropdownMenuItem(
-                                                    text = { Text(option.label) },
-                                                    trailingIcon = { if (option == sortOption) Text("✓") },
-                                                    onClick = {
-                                                        sortOption = option
-                                                        sortMenuExpanded = false
-                                                    }
-                                                )
+                            },
+                            actions = {
+                                if (searchOpen) {
+                                    IconButton(onClick = { query = ""; searchOpen = false }) {
+                                        Icon(PlayerIcons.Close, contentDescription = "Cerrar búsqueda")
+                                    }
+                                } else {
+                                    if (selectedTab == LibraryTab.CANCIONES) {
+                                        Box {
+                                            IconButton(onClick = { sortMenuExpanded = true }) {
+                                                Icon(PlayerIcons.Sort, contentDescription = "Ordenar")
+                                            }
+                                            DropdownMenu(
+                                                expanded = sortMenuExpanded,
+                                                onDismissRequest = { sortMenuExpanded = false },
+                                                containerColor = liquidGlassMenuContainerColor(),
+                                                shape = RoundedCornerShape(16.dp),
+                                                border = liquidGlassBorder()
+                                            ) {
+                                                SongSortOption.entries.forEach { option ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(option.label) },
+                                                        trailingIcon = { if (option == sortOption) Text("✓") },
+                                                        onClick = {
+                                                            sortOption = option
+                                                            sortMenuExpanded = false
+                                                        }
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
+                                IconButton(onClick = { showSettings = true }) {
+                                    Icon(PlayerIcons.Settings, contentDescription = "Ajustes")
+                                }
                             }
-                            IconButton(onClick = { showSettings = true }) {
-                                Icon(PlayerIcons.Settings, contentDescription = "Ajustes")
-                            }
-                        }
-                    )
+                        )
+                    }
+                },
+                bottomBar = {
+                    NowPlayingBar(
+                        controller = controller,
+                        onOpen = { showPlayer = true },
+                        selectedTab = selectedTab,
+                        onTabSelected = { selectedTab = it },
+                    ) { searchOpen = !searchOpen }
                 }
-            },
-            bottomBar = {
-                NowPlayingBar(
-                    controller = controller,
-                    onOpen = { showPlayer = true },
-                    selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it },
-                    onToggleSearch = { searchOpen = !searchOpen }
-                )
-            }
-        ) { padding ->
-            if (!hasPermission) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+            ) { padding ->
+                CompositionLocalProvider(
+                    LocalBottomBarContentPadding provides padding.calculateBottomPadding()
                 ) {
-                    Text("Necesito acceso a tu música")
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { audioLauncher.launch(audioPermission) }) {
-                        Text("Conceder permiso")
+                    LiquidGlassBackdropContainer(
+                        state = backdropState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = padding.calculateTopPadding())
+                    ) {
+                        if (!hasPermission) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(bottom = padding.calculateBottomPadding()),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("Necesito acceso a tu música")
+                                Spacer(Modifier.height(12.dp))
+                                Button(onClick = { audioLauncher.launch(audioPermission) }) {
+                                    Text("Conceder permiso")
+                                }
+                            }
+                        } else {
+                            LibraryContent(
+                                modifier = Modifier.fillMaxSize(),
+                                songs = songs,
+                                selectedTab = selectedTab,
+                                currentPlayingId = currentPlayingId,
+                                query = query,
+                                sortOption = sortOption,
+                                onPlaySongs = playSongs,
+                                onAddNext = addNext,
+                                onAddToEnd = addToEnd,
+                                onDelete = { song -> deleteSong(song) },
+                                onPickArtistImage = { artistName ->
+                                    activeArtistForImage = artistName
+                                    imagePickerLauncher.launch("image/*")
+                                },
+                                onPickPlaylistCover = { playlistName ->
+                                    activePlaylistForCover = playlistName
+                                    imagePickerLauncher.launch("image/*")
+                                },
+                                onDetailActiveChanged = { isDetailActive = it }
+                            )
+                        }
                     }
                 }
-            } else {
-                LibraryContent(
-                    modifier = Modifier.padding(padding),
-                    songs = songs,
-                    selectedTab = selectedTab,
-                    currentPlayingId = currentPlayingId,
-                    query = query,
-                    sortOption = sortOption,
-                    onPlaySongs = playSongs,
-                    onAddNext = addNext,
-                    onAddToEnd = addToEnd,
-                    onDelete = { song -> deleteSong(song) },
-                    onPickArtistImage = { artistName ->
-                        activeArtistForImage = artistName
-                        imagePickerLauncher.launch("image/*")
-                    },
-                    onPickPlaylistCover = { playlistName ->
-                        activePlaylistForCover = playlistName
-                        imagePickerLauncher.launch("image/*")
-                    },
-                    onDetailActiveChanged = { isDetailActive = it }
-                )
             }
         }
     }

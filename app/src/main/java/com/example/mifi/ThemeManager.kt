@@ -2,6 +2,7 @@ package com.example.mifi
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 
 enum class ThemeMode(val label: String) {
@@ -20,12 +21,12 @@ object ThemeManager {
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences("theme", Context.MODE_PRIVATE)
         prefs = p
-        mode.value = ThemeMode.values().firstOrNull { it.name == p.getString("mode", null) }
+        mode.value = ThemeMode.entries.firstOrNull { it.name == p.getString("mode", null) }
             ?: ThemeMode.SYSTEM
     }
 
     fun setMode(value: ThemeMode) {
         mode.value = value
-        prefs?.edit()?.putString("mode", value.name)?.apply()
+        prefs?.edit { putString("mode", value.name) }
     }
 }

@@ -14,7 +14,7 @@ import com.example.mifi.ui.theme.MiFiTheme
 @Composable
 fun SleepTimerDialog(
     player: Player?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val isActive by SleepTimerManager.isActive.collectAsState()
     val remainingMs by SleepTimerManager.remainingMs.collectAsState()
@@ -36,7 +36,7 @@ fun SleepTimerDialog(
                     Text(
                         text = text,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                     Spacer(Modifier.height(16.dp))
                     Button(
@@ -45,7 +45,7 @@ fun SleepTimerDialog(
                             onDismiss()
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     ) {
                         Text("Desactivar temporizador")
                     }
@@ -64,7 +64,7 @@ fun SleepTimerDialog(
                                 onDismiss()
                             }
                             .padding(vertical = 10.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("$mins minutos", style = MaterialTheme.typography.bodyLarge)
                     }
@@ -78,7 +78,7 @@ fun SleepTimerDialog(
                             onDismiss()
                         }
                         .padding(vertical = 10.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Al finalizar la canción actual", style = MaterialTheme.typography.bodyLarge)
                 }
@@ -86,7 +86,7 @@ fun SleepTimerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Cerrar") }
-        }
+        },
     )
 }
 
@@ -94,10 +94,7 @@ fun SleepTimerDialog(
 @Composable
 fun SleepTimerDialogPreview() {
     MiFiTheme {
-        SleepTimerDialog(
-            player = null,
-            onDismiss = {}
-        )
+        SleepTimerDialog(player = null) {}
     }
 }
 

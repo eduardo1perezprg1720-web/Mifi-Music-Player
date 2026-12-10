@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun EqualizerScreen(onBack: () -> Unit) {
-    val eq by EqualizerManager.state.collectAsState()
+    val (available, enabled, minMb, maxMb, bands) = EqualizerManager.state.collectAsState().value
     val rgEnabled by ReplayGainManager.enabled.collectAsState()
 
     BackHandler(onBack = onBack)
@@ -26,7 +26,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
                 Icon(PlayerIcons.Back, contentDescription = "Volver")
@@ -34,11 +34,11 @@ fun EqualizerScreen(onBack: () -> Unit) {
             Text(
                 "Ecualizador",
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             TextButton(
                 onClick = { EqualizerManager.reset() },
-                enabled = eq.available
+                enabled = available,
             ) {
                 Text("Restablecer")
             }
@@ -50,53 +50,53 @@ fun EqualizerScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(16.dp)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState()),
         ) {
-            SwitchRow("ReplayGain", rgEnabled, true) { ReplayGainManager.setEnabled(it) }
+            SwitchRow("ReplayGain", rgEnabled, enabled = true) { ReplayGainManager.setEnabled(it) }
             Spacer(Modifier.height(4.dp))
             Text(
                 "Iguala el volumen entre canciones. Solo actúa en archivos que contienen etiquetas ReplayGain.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
             Spacer(Modifier.height(16.dp))
 
-            SwitchRow("Ecualizador de audio", eq.enabled, eq.available) {
+            SwitchRow("Ecualizador de audio", enabled, available) {
                 EqualizerManager.setEnabled(it)
             }
             Spacer(Modifier.height(8.dp))
 
-            if (!eq.available) {
+            if (!available) {
                 Text(
                     "El ecualizador no está disponible en este dispositivo.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Spacer(Modifier.height(8.dp))
-                eq.bands.forEach { band ->
+                bands.forEach { (index, freqHz, levelMb) ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(freqLabel(band.freqHz), style = MaterialTheme.typography.labelMedium)
+                        Text(freqLabel(freqHz), style = MaterialTheme.typography.labelMedium)
                         Text(
-                            "%+.1f dB".format(band.levelMb / 100f),
+                            "%+.1f dB".format(levelMb / 100f),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                     Slider(
-                        value = band.levelMb.toFloat(),
+                        value = levelMb.toFloat(),
                         onValueChange = {
-                            EqualizerManager.setBandLevel(band.index, it.roundToInt())
+                            EqualizerManager.setBandLevel(index, it.roundToInt())
                         },
-                        valueRange = eq.minMb.toFloat()..eq.maxMb.toFloat(),
-                        enabled = eq.enabled
+                        valueRange = minMb.toFloat()..maxMb.toFloat(),
+                        enabled = enabled,
                     )
                 }
             }
@@ -109,7 +109,7 @@ private fun SwitchRow(
     label: String,
     checked: Boolean,
     enabled: Boolean,
-    onChange: (Boolean) -> Unit
+    onChange: (Boolean) -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
