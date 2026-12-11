@@ -23,6 +23,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import kotlin.time.Duration.Companion.seconds
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -52,6 +53,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private val librarySessionCallback = object : MediaLibrarySession.Callback {
+        @Suppress("DEPRECATION")
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -193,7 +195,7 @@ class PlaybackService : MediaLibraryService() {
 
         trackingJob = serviceScope.launch {
             while (true) {
-                delay(1000L)
+                delay(1.seconds)
                 if (::player.isInitialized && player.isPlaying) {
                     val duration = player.duration
                     val position = player.currentPosition

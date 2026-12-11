@@ -79,17 +79,17 @@ fun LibraryScreen() {
                 TextButton(onClick = { updateDialogInfo = null }) {
                     Text("Más tarde")
                 }
-            }
+            },
         )
     }
 
-    var showPlayer by remember { mutableStateOf(false) }
+    var showPlayer by remember { mutableStateOf(value = false) }
     var showSettings by remember { mutableStateOf(value = false) }
     var selectedTab by remember { mutableStateOf(LibraryTab.CANCIONES) }
     var isDetailActive by remember { mutableStateOf(value = false) }
 
     var query by remember { mutableStateOf("") }
-    var searchOpen by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(value = false) }
     val searchFocus = remember { FocusRequester() }
     var sortOption by remember { mutableStateOf(SongSortOption.TITLE_ASC) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -217,10 +217,11 @@ fun LibraryScreen() {
     LaunchedEffect(hasPermission) {
         if (hasPermission && !isInspection) {
             songs = MusicRepository(context).loadSongs()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
+            if ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) &&
+                (ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED)
             ) {
                 notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
@@ -263,7 +264,7 @@ fun LibraryScreen() {
         controller?.let { NowPlayingScreen(it, onClose = { showPlayer = false }) }
     }
     if (showSettings) {
-        SettingsScreen { showSettings = false }
+        SettingsScreen(onClose = { showSettings = false })
     }
 
     val backdropState = rememberLiquidGlassBackdropState()

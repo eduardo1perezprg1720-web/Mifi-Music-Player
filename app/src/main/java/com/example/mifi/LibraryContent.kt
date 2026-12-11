@@ -1,9 +1,11 @@
 package com.example.mifi
 
+import android.content.ContentUris
+import android.provider.MediaStore
+import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,13 +22,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
@@ -36,6 +38,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import com.example.mifi.ui.theme.MiFiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -134,7 +138,9 @@ fun LibraryContent(
             DetailScreen(
                 modifier = modifier,
                 title = dest.folder.name,
-                subtitle = dest.folder.path,
+                subtitle = "",
+                representativeSongId = dest.folder.songs.firstOrNull()?.id,
+                artistNameForAvatar = null,
                 songs = dest.folder.songs,
                 favorites = favorites,
                 currentPlayingId = currentPlayingId,
@@ -602,7 +608,7 @@ private fun AlbumGrid(albums: List<AlbumInfo>, onClick: (AlbumInfo) -> Unit) {
 private fun ArtistAvatar(
     artistName: String,
     representativeSongId: Long,
-    size: androidx.compose.ui.unit.Dp
+    size: Dp
 ) {
     val customImages by ArtistImageManager.customImages.collectAsState()
     val customPath = customImages[artistName]
@@ -714,6 +720,82 @@ private fun ArtistList(
 }
 
 @Composable
+private fun FolderArtThumbnail(
+    songs: List<Song>,
+    size: Dp
+) {
+    val context = LocalContext.current
+    val isInspection = LocalInspectionMode.current
+    val sampleSongs = remember(songs) { songs.take(4) }
+    var bitmaps by remember(sampleSongs) { mutableStateOf<List<ImageBitmap>>(emptyList()) }
+
+    LaunchedEffect(sampleSongs) {
+        if (!isInspection) {
+            bitmaps = withContext(Dispatchers.IO) {
+                sampleSongs.mapNotNull { song ->
+                    runCatching {
+                        val uri = ContentUris.withAppendedId(
+                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id
+                        )
+                        context.contentResolver.loadThumbnail(uri, Size(128, 128), null)
+                            .asImageBitmap()
+                    }.getOrNull()
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            bitmaps.size >= 4 -> {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        Image(bitmaps[0], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                        Image(bitmaps[1], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                    }
+                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        Image(bitmaps[2], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                        Image(bitmaps[3], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
+            }
+            bitmaps.size == 3 -> {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        Image(bitmaps[0], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                        Image(bitmaps[1], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                    }
+                    Image(bitmaps[2], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxWidth().fillMaxHeight(0.5f))
+                }
+            }
+            bitmaps.size == 2 -> {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Image(bitmaps[0], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                    Image(bitmaps[1], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+            bitmaps.size == 1 -> {
+                Image(bitmaps[0], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            else -> {
+                Icon(
+                    PlayerIcons.Folder,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun FolderList(folders: List<FolderInfo>, onClick: (FolderInfo) -> Unit) {
     val bottomBarPad = LocalBottomBarContentPadding.current
     LazyColumn(
@@ -732,10 +814,10 @@ private fun FolderList(folders: List<FolderInfo>, onClick: (FolderInfo) -> Unit)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable { onClick(folder) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = { Text(folder.name, maxLines = 1) },
-                supportingContent = {
-                    Text(folder.path, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                leadingContent = {
+                    FolderArtThumbnail(songs = folder.songs, size = 48.dp)
                 },
+                headlineContent = { Text(folder.name, maxLines = 1) },
                 trailingContent = {
                     Text("${folder.songs.size} canciones", style = MaterialTheme.typography.bodySmall)
                 }
@@ -744,11 +826,23 @@ private fun FolderList(folders: List<FolderInfo>, onClick: (FolderInfo) -> Unit)
     }
 }
 
+@Preview(showBackground = true)
+@Composable
+fun FolderListPreview() {
+    val sampleFolders = listOf(
+        FolderInfo("Música", "/storage/emulated/0/Music", listOf(Song(1L, "Canción 1", "Artista 1", "Álbum 1", 200000L, null, android.net.Uri.EMPTY))),
+        FolderInfo("Descargas", "/storage/emulated/0/Download", listOf(Song(2L, "Canción 2", "Artista 2", "Álbum 2", 180000L, null, android.net.Uri.EMPTY)))
+    )
+    MiFiTheme {
+        FolderList(folders = sampleFolders, onClick = {})
+    }
+}
+
 @Composable
 private fun PlaylistCover(
     playlistName: String,
     representativeSongId: Long?,
-    size: androidx.compose.ui.unit.Dp
+    size: Dp
 ) {
     val customImages by PlaylistImageManager.customImages.collectAsState()
     val customPath = customImages[playlistName]
@@ -873,14 +967,14 @@ fun PlaylistSection(
                     var coverBitmap by remember(customCoverPath) { mutableStateOf<ImageBitmap?>(null) }
 
                     LaunchedEffect(customCoverPath) {
-                        if (customCoverPath != null) {
-                            coverBitmap = withContext(Dispatchers.IO) {
+                        coverBitmap = if (customCoverPath != null) {
+                            withContext(Dispatchers.IO) {
                                 runCatching {
                                     android.graphics.BitmapFactory.decodeFile(customCoverPath)?.asImageBitmap()
                                 }.getOrNull()
                             }
                         } else {
-                            coverBitmap = null
+                            null
                         }
                     }
 
@@ -1214,7 +1308,7 @@ private fun DetailScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "$subtitle · ${songs.size} canciones",
+                        text = if (subtitle.isNotBlank()) "$subtitle · ${songs.size} canciones" else "${songs.size} canciones",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -1636,6 +1730,33 @@ fun PlaylistSectionPreview() {
                 playlists = samplePlaylists,
                 onOpenPlaylist = {},
                 onPickPlaylistCover = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "DetailScreen / Folder Preview", showBackground = true)
+@Composable
+fun DetailScreenPreview() {
+    val sampleSongs = listOf(
+        Song(1L, "Canción de Prueba 1", "Artista 1", "Álbum 1", 210000L, null, android.net.Uri.EMPTY, 0L, "/storage/emulated/0/Music", "", 1),
+        Song(2L, "Canción de Prueba 2", "Artista 1", "Álbum 1", 195000L, null, android.net.Uri.EMPTY, 0L, "/storage/emulated/0/Music", "", 2)
+    )
+    MiFiTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            DetailScreen(
+                title = "Música",
+                subtitle = "/storage/emulated/0/Music",
+                representativeSongId = 1L,
+                artistNameForAvatar = null,
+                songs = sampleSongs,
+                favorites = emptySet(),
+                currentPlayingId = 1L,
+                onBack = {},
+                onPlaySongs = { _, _ -> },
+                onAddNext = {},
+                onAddToEnd = {},
+                onDelete = {}
             )
         }
     }

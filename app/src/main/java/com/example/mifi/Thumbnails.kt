@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -19,9 +20,12 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.palette.graphics.Palette
+import com.example.mifi.ui.theme.MiFiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -33,17 +37,21 @@ fun AlbumArtThumbnail(
     pixels: Int = 256,
 ) {
     val context = LocalContext.current
+    val isInspection = LocalInspectionMode.current
     var bitmap by remember(songId) { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(songId) {
-        bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                val uri = ContentUris.withAppendedId(
-                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId,
-                )
-                context.contentResolver.loadThumbnail(uri, Size(pixels, pixels), null)
-                    .asImageBitmap()
-            }.getOrNull()
+        if (!isInspection) {
+            bitmap = withContext(Dispatchers.IO) {
+                runCatching {
+                    val uri = ContentUris.withAppendedId(
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                        songId,
+                    )
+                    context.contentResolver.loadThumbnail(uri, Size(pixels, pixels), null)
+                        .asImageBitmap()
+                }.getOrNull()
+            }
         }
     }
 
@@ -64,12 +72,23 @@ fun AlbumArtThumbnail(
     }
 }
 
+@Preview(showBackground = true)
+@Composable
+fun AlbumArtThumbnailPreview() {
+    MiFiTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            AlbumArtThumbnail(songId = 1L, size = 120.dp)
+        }
+    }
+}
+
 @Composable
 fun rememberSongThumbnail(songId: Long?, pixels: Int = 256): ImageBitmap? {
     val context = LocalContext.current
+    val isInspection = LocalInspectionMode.current
     var bitmap by remember(songId) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(songId) {
-        bitmap = if (songId == null) {
+        bitmap = if (songId == null || isInspection) {
             null
         } else {
             withContext(Dispatchers.IO) {
