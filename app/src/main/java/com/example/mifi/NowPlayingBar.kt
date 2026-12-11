@@ -66,6 +66,7 @@ fun NowPlayingBar(
         mediaItem = ui?.mediaItem,
         art = ui?.art,
         isPlaying = ui?.isPlaying ?: false,
+        positionMs = ui?.positionMs ?: 0L,
         onOpen = onOpen,
         onSeekToPrevious = { controller?.seekToPrevious() },
         onPlayPause = {
@@ -83,6 +84,7 @@ fun NowPlayingBarContent(
     mediaItem: MediaItem?,
     art: ImageBitmap?,
     isPlaying: Boolean,
+    positionMs: Long = 0L,
     onOpen: () -> Unit,
     onSeekToPrevious: () -> Unit,
     onPlayPause: () -> Unit,
@@ -151,7 +153,7 @@ fun NowPlayingBarContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Botón circular izquierdo (Al pulsar abre el menú desplegable)
+                // Botón circular izquierdo (Menú de pestañas)
                 LiquidGlassSurface(
                     modifier = Modifier.size(52.dp),
                     shape = CircleShape,
@@ -168,95 +170,99 @@ fun NowPlayingBarContent(
 
                 if (mediaItem != null) {
                     Spacer(Modifier.width(4.dp))
-                    // Píldora de reproducción con efecto Liquid Glass
-                    LiquidGlassSurface(
+                    // Píldora de reproducción con tiempo actual
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
-                        shape = CircleShape,
-                        elevation = 10.dp,
-                        contentModifier = Modifier
-                            .pointerInput(Unit) {
-                                var offsetX = 0f
-                                var offsetY = 0f
-                                detectDragGestures(
-                                    onDragStart = {
-                                        offsetX = 0f
-                                        offsetY = 0f
-                                    },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        offsetX += dragAmount.x
-                                        offsetY += dragAmount.y
-                                    },
-                                    onDragEnd = {
-                                        if ((offsetY < -30f) && (abs(offsetY) > abs(offsetX))) {
-                                            onOpen()
-                                        } else if ((offsetX < -50f) && (abs(offsetX) > abs(offsetY))) {
-                                            onSeekToNext()
-                                        } else if ((offsetX > 50f) && (abs(offsetX) > abs(offsetY))) {
-                                            onSeekToPrevious()
-                                        }
-                                    },
-                                )
-                            }
-                            .clickable(onClick = onOpen),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 8.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(artworkBg)
-                                    .border(
-                                        width = 0.5.dp,
-                                        color = colorScheme.outline.copy(alpha = 0.25f),
-                                        shape = RoundedCornerShape(14.dp),
-                                    ),
-                            ) {
-                                art?.let {
-                                    Image(
-                                        bitmap = it,
-                                        contentDescription = "Carátula",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
+                        LiquidGlassSurface(
+                            modifier = Modifier.fillMaxSize(),
+                            shape = CircleShape,
+                            elevation = 10.dp,
+                            contentModifier = Modifier
+                                .pointerInput(Unit) {
+                                    var offsetX = 0f
+                                    var offsetY = 0f
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            offsetX = 0f
+                                            offsetY = 0f
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            offsetX += dragAmount.x
+                                            offsetY += dragAmount.y
+                                        },
+                                        onDragEnd = {
+                                            if ((offsetY < -30f) && (abs(offsetY) > abs(offsetX))) {
+                                                onOpen()
+                                            } else if ((offsetX < -50f) && (abs(offsetX) > abs(offsetY))) {
+                                                onSeekToNext()
+                                            } else if ((offsetX > 50f) && (abs(offsetX) > abs(offsetY))) {
+                                                onSeekToPrevious()
+                                            }
+                                        },
                                     )
                                 }
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.Center,
+                                .clickable(onClick = onOpen),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    mediaItem.mediaMetadata.title?.toString().orEmpty(),
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = textColor,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    mediaItem.mediaMetadata.artist?.toString().orEmpty(),
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = textSubColor,
-                                )
-                            }
-                            IconButton(
-                                onClick = onPlayPause,
-                                modifier = Modifier.size(38.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                                    contentDescription = if (isPlaying) "Pausa" else "Reproducir",
-                                    tint = if (isPlaying) colorScheme.primary else iconColor,
-                                    modifier = Modifier.size(22.dp),
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(artworkBg)
+                                        .border(
+                                            width = 0.5.dp,
+                                            color = colorScheme.outline.copy(alpha = 0.25f),
+                                            shape = RoundedCornerShape(14.dp),
+                                        ),
+                                ) {
+                                    art?.let {
+                                        Image(
+                                            bitmap = it,
+                                            contentDescription = "Carátula",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        mediaItem.mediaMetadata.title?.toString().orEmpty(),
+                                        maxLines = 1,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = textColor,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        "${mediaItem.mediaMetadata.artist?.toString().orEmpty()} · ${formatTime(positionMs)}",
+                                        maxLines = 1,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = textSubColor,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = onPlayPause,
+                                    modifier = Modifier.size(38.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
+                                        contentDescription = if (isPlaying) "Pausa" else "Reproducir",
+                                        tint = if (isPlaying) colorScheme.primary else iconColor,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -265,7 +271,7 @@ fun NowPlayingBarContent(
                     Spacer(Modifier.weight(1f))
                 }
 
-                // Botón circular derecho de búsqueda con efecto Liquid Glass
+                // Botón circular derecho de búsqueda
                 LiquidGlassSurface(
                     modifier = Modifier.size(52.dp),
                     shape = CircleShape,
@@ -308,6 +314,7 @@ fun NowPlayingBarPreview() {
                 mediaItem = sampleSong,
                 art = null,
                 isPlaying = false,
+                positionMs = 75000L,
                 onOpen = {},
                 onSeekToPrevious = {},
                 onPlayPause = {},
@@ -341,6 +348,7 @@ fun NowPlayingBarLightPreview() {
                 mediaItem = sampleSong,
                 art = null,
                 isPlaying = true,
+                positionMs = 120000L,
                 onOpen = {},
                 onSeekToPrevious = {},
                 onPlayPause = {},
@@ -364,6 +372,7 @@ fun NowPlayingBarEmptyPreview() {
                 mediaItem = null,
                 art = null,
                 isPlaying = false,
+                positionMs = 0L,
                 onOpen = {},
                 onSeekToPrevious = {},
                 onPlayPause = {},
