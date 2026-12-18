@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +55,7 @@ private sealed class LibraryDestination {
     data class ArtistDetail(val artist: ArtistInfo) : LibraryDestination()
     data class FolderDetail(val folder: FolderInfo) : LibraryDestination()
     data class PlaylistDetail(val playlist: Playlist) : LibraryDestination()
+    object ListeningStats : LibraryDestination()
 }
 
 private fun List<Song>.matching(q: String): List<Song> =
@@ -180,6 +183,13 @@ fun LibraryContent(
             )
             return
         }
+        is LibraryDestination.ListeningStats -> {
+            ListeningStatsScreen(
+                songs = songs,
+                onBack = { destination = LibraryDestination.Tabs }
+            )
+            return
+        }
         LibraryDestination.Tabs -> Unit
     }
 
@@ -273,7 +283,8 @@ fun LibraryContent(
                     onPlaySongs = onPlaySongs,
                     onAddNext = onAddNext,
                     onAddToEnd = onAddToEnd,
-                    onDelete = onDelete
+                    onDelete = onDelete,
+                    onOpenStats = { destination = LibraryDestination.ListeningStats }
                 )
             }
         }
@@ -900,16 +911,8 @@ fun PlaylistSection(
     onOpenPlaylist: (Playlist) -> Unit,
     onPickPlaylistCover: (String) -> Unit
 ) {
-    var showCreate by remember { mutableStateOf(false) }
     var playlistToRename by remember { mutableStateOf<String?>(null) }
     val customImages by PlaylistImageManager.customImages.collectAsState()
-
-    if (showCreate) {
-        CreatePlaylistDialog(
-            onDismiss = { showCreate = false },
-            onCreate = { name: String -> PlaylistManager.create(name); showCreate = false }
-        )
-    }
 
     if (playlistToRename != null) {
         RenamePlaylistDialog(
@@ -923,27 +926,13 @@ fun PlaylistSection(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Playlist",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = { showCreate = true }) {
-                Icon(PlayerIcons.Add, contentDescription = "Nueva lista")
-            }
-        }
-        HorizontalDivider()
         if (playlists.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(32.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "Aún no tienes playlists.\nToca + para crear una.",
+                    "Aún no tienes listas de reproducción.\nToca el botón '+' abajo para crear una.",
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
@@ -964,7 +953,7 @@ fun PlaylistSection(
                     var menuExpanded by remember { mutableStateOf(false) }
                     val firstSongId = playlist.songIds.firstOrNull()
                     val customCoverPath = customImages[playlist.name]
-                    var coverBitmap by remember(customCoverPath) { mutableStateOf<ImageBitmap?>(null) }
+                    var coverBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
                     LaunchedEffect(customCoverPath) {
                         coverBitmap = if (customCoverPath != null) {
@@ -1075,7 +1064,7 @@ private fun CreatePlaylistDialog(onDismiss: () -> Unit, onCreate: (String) -> Un
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nueva lista de reproducción") },
+        title = { Text("Nueva playlist") },
         text = {
             OutlinedTextField(
                 value = name,
@@ -1352,7 +1341,8 @@ private fun HistorySection(
     onPlaySongs: (List<Song>, Int) -> Unit,
     onAddNext: (Song) -> Unit,
     onAddToEnd: (Song) -> Unit,
-    onDelete: (Song) -> Unit
+    onDelete: (Song) -> Unit,
+    onOpenStats: () -> Unit
 ) {
     val recentIds by ListeningHistoryManager.recentSongIds.collectAsState()
     val playEvents by ListeningHistoryManager.playEvents.collectAsState()
@@ -1527,6 +1517,22 @@ private fun HistorySection(
                         }
                     }
                 }
+            }
+        }
+
+        item {
+            Button(
+                onClick = onOpenStats,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            ) {
+                Icon(PlayerIcons.Album, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Ver MiFi Wrapped (Estadísticas Completas)")
             }
         }
 
@@ -1757,6 +1763,45 @@ fun DetailScreenPreview() {
                 onAddNext = {},
                 onAddToEnd = {},
                 onDelete = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Create Playlist Dialog Preview", showBackground = true)
+@Composable
+fun CreatePlaylistDialogPreview() {
+    MiFiTheme {
+        Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            CreatePlaylistDialog(onDismiss = {}, onCreate = {})
+        }
+    }
+}
+
+@Preview(name = "Playlist Detail Preview", showBackground = true)
+@Composable
+fun PlaylistDetailPreview() {
+    val sampleSongs = listOf(
+        Song(1L, "Canción Rock 1", "Banda Rock", "Álbum Rock", 240000L, null, android.net.Uri.EMPTY, 0L, "", "", 1),
+        Song(2L, "Canción Rock 2", "Banda Rock", "Álbum Rock", 210000L, null, android.net.Uri.EMPTY, 0L, "", "", 2)
+    )
+    MiFiTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            DetailScreen(
+                title = "Favoritas del Rock",
+                subtitle = "Lista de reproducción",
+                representativeSongId = 1L,
+                artistNameForAvatar = null,
+                playlistNameForCover = "Favoritas del Rock",
+                songs = sampleSongs,
+                favorites = setOf(1L),
+                currentPlayingId = 1L,
+                onBack = {},
+                onPlaySongs = { _, _ -> },
+                onAddNext = {},
+                onAddToEnd = {},
+                onDelete = {},
+                hasCustomCover = false
             )
         }
     }

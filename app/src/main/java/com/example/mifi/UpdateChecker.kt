@@ -17,13 +17,20 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
+data class UpdateInfo(
+    val currentVersion: String,
+    val newVersion: String?,
+    val downloadUrl: String?,
+    val changelog: String?,
+    val isUpdateAvailable: Boolean,
+)
+
 object UpdateChecker {
 
-    suspend fun checkForUpdate(
+    suspend fun getUpdateDetails(
         context: Context,
         currentVersion: String,
-        onNewVersionAvailable: (String, String) -> Unit,
-    ) {
+    ): UpdateInfo {
         val releasesUrl = Uri.Builder()
             .scheme("https")
             .authority("api.github.com")
@@ -31,7 +38,7 @@ object UpdateChecker {
             .build()
             .toString()
 
-        withContext(Dispatchers.IO) {
+        return withContext(Dispatchers.IO) {
             runCatching {
                 val url = URL(releasesUrl)
                 val connection = url.openConnection() as HttpURLConnection
@@ -43,12 +50,17 @@ object UpdateChecker {
                     val jsonStr = connection.inputStream.bufferedReader().use { it.readText() }
                     val jsonArray = org.json.JSONArray(jsonStr)
 
-                    data class ReleaseItem(val version: String, val downloadUrl: String)
+                    data class ReleaseItem(
+                        val version: String,
+                        val downloadUrl: String,
+                        val body: String,
+                    )
                     val newerReleases = mutableListOf<ReleaseItem>()
 
                     for (i in 0 until jsonArray.length()) {
                         val releaseObj = jsonArray.getJSONObject(i)
                         val tagName = releaseObj.getString("tag_name").removePrefix("v").trim()
+                        val body = releaseObj.optString("body", "Detalles y mejoras de esta versión.")
 
                         if (isVersionNewer(currentVersion, tagName)) {
                             var apkUrl: String? = null
@@ -64,20 +76,48 @@ object UpdateChecker {
                                 }
                             }
                             val downloadTarget = apkUrl ?: releaseObj.getString("html_url")
-                            newerReleases.add(ReleaseItem(tagName, downloadTarget))
+                            newerReleases.add(ReleaseItem(tagName, downloadTarget, body))
                         }
                     }
 
-                    // Ordenar las versiones superiores de forma ascendente para seleccionar la versión siguiente inmediata
-                    newerReleases.sortWith { (v1, _), (v2, _) -> compareVersions(v1, v2) }
+                    newerReleases.sortWith { (v1, _, _), (v2, _, _) -> compareVersions(v1, v2) }
+                    val nextRelease = newerReleases.lastOrNull()
 
-                    val nextRelease = newerReleases.firstOrNull()
                     if (nextRelease != null) {
-                        withContext(Dispatchers.Main) {
-                            onNewVersionAvailable(nextRelease.version, nextRelease.downloadUrl)
-                        }
+                        UpdateInfo(
+                            currentVersion = currentVersion,
+                            newVersion = nextRelease.version,
+                            downloadUrl = nextRelease.downloadUrl,
+                            changelog = nextRelease.body,
+                            isUpdateAvailable = true,
+                        )
+                    } else {
+                        UpdateInfo(
+                            currentVersion = currentVersion,
+                            newVersion = null,
+                            downloadUrl = null,
+                            changelog = null,
+                            isUpdateAvailable = false,
+                        )
                     }
+                } else {
+                    UpdateInfo(currentVersion, null, null, null, false)
                 }
+            }.getOrElse {
+                UpdateInfo(currentVersion, null, null, null, false)
+            }
+        }
+    }
+
+    suspend fun checkForUpdate(
+        context: Context,
+        currentVersion: String,
+        onNewVersionAvailable: (String, String) -> Unit,
+    ) {
+        val info = getUpdateDetails(context, currentVersion)
+        if (info.isUpdateAvailable && info.newVersion != null && info.downloadUrl != null) {
+            withContext(Dispatchers.Main) {
+                onNewVersionAvailable(info.newVersion, info.downloadUrl)
             }
         }
     }

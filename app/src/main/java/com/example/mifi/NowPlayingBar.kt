@@ -58,6 +58,7 @@ fun NowPlayingBar(
     onOpen: () -> Unit,
     selectedTab: LibraryTab = LibraryTab.CANCIONES,
     onTabSelected: (LibraryTab) -> Unit = {},
+    onCreatePlaylist: () -> Unit = {},
     onToggleSearch: () -> Unit = {},
 ) {
     val ui = controller?.let { rememberPlayerUiState(it) }
@@ -75,6 +76,7 @@ fun NowPlayingBar(
         onSeekToNext = { controller?.seekToNext() },
         selectedTab = selectedTab,
         onTabSelected = onTabSelected,
+        onCreatePlaylist = onCreatePlaylist,
         onToggleSearch = onToggleSearch,
     )
 }
@@ -91,6 +93,7 @@ fun NowPlayingBarContent(
     onSeekToNext: () -> Unit,
     selectedTab: LibraryTab = LibraryTab.CANCIONES,
     onTabSelected: (LibraryTab) -> Unit = {},
+    onCreatePlaylist: () -> Unit = {},
     onToggleSearch: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(value = false) }
@@ -150,7 +153,7 @@ fun NowPlayingBarContent(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Botón circular izquierdo (Menú de pestañas)
@@ -271,19 +274,39 @@ fun NowPlayingBarContent(
                     Spacer(Modifier.weight(1f))
                 }
 
-                // Botón circular derecho de búsqueda
-                LiquidGlassSurface(
-                    modifier = Modifier.size(52.dp),
-                    shape = CircleShape,
-                    elevation = 10.dp,
-                    onClick = onToggleSearch,
+                // Botones circulares derechos (Búsqueda y opcionalmente botón de Nueva Playlist justo encima)
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(
-                        imageVector = PlayerIcons.Search,
-                        contentDescription = "Buscar",
-                        tint = iconColor.copy(alpha = 0.9f),
-                        modifier = Modifier.size(24.dp),
-                    )
+                    if (selectedTab == LibraryTab.PLAYLIST) {
+                        LiquidGlassSurface(
+                            modifier = Modifier.size(52.dp),
+                            shape = CircleShape,
+                            elevation = 10.dp,
+                            onClick = onCreatePlaylist,
+                        ) {
+                            Icon(
+                                imageVector = PlayerIcons.Add,
+                                contentDescription = "Nueva playlist",
+                                tint = iconColor.copy(alpha = 0.9f),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                    LiquidGlassSurface(
+                        modifier = Modifier.size(52.dp),
+                        shape = CircleShape,
+                        elevation = 10.dp,
+                        onClick = onToggleSearch,
+                    ) {
+                        Icon(
+                            imageVector = PlayerIcons.Search,
+                            contentDescription = "Buscar",
+                            tint = iconColor.copy(alpha = 0.9f),
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
             }
         }
@@ -315,10 +338,12 @@ fun NowPlayingBarPreview() {
                 art = null,
                 isPlaying = false,
                 positionMs = 75000L,
+                selectedTab = LibraryTab.PLAYLIST,
                 onOpen = {},
                 onSeekToPrevious = {},
                 onPlayPause = {},
                 onSeekToNext = {},
+                onCreatePlaylist = {},
             )
         }
     }
@@ -349,6 +374,7 @@ fun NowPlayingBarLightPreview() {
                 art = null,
                 isPlaying = true,
                 positionMs = 120000L,
+                selectedTab = LibraryTab.CANCIONES,
                 onOpen = {},
                 onSeekToPrevious = {},
                 onPlayPause = {},
@@ -373,10 +399,12 @@ fun NowPlayingBarEmptyPreview() {
                 art = null,
                 isPlaying = false,
                 positionMs = 0L,
+                selectedTab = LibraryTab.PLAYLIST,
                 onOpen = {},
                 onSeekToPrevious = {},
                 onPlayPause = {},
                 onSeekToNext = {},
+                onCreatePlaylist = {},
             )
         }
     }

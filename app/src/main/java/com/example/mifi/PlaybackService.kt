@@ -192,6 +192,7 @@ class PlaybackService : MediaLibraryService() {
         })
 
         ListeningHistoryManager.init(applicationContext)
+        ListeningStatsManager.init(applicationContext)
 
         trackingJob = serviceScope.launch {
             while (true) {
@@ -204,6 +205,11 @@ class PlaybackService : MediaLibraryService() {
                         if (position >= duration * 0.8) {
                             hasRecordedCurrentSong = true
                             ListeningHistoryManager.recordPlay(songId)
+                            val allSongs = MusicRepository(applicationContext).loadSongs()
+                            val currentSong = allSongs.firstOrNull { it.id == songId }
+                            if (currentSong != null) {
+                                ListeningStatsManager.recordPlayTime(duration, currentSong)
+                            }
                         }
                     }
                 }

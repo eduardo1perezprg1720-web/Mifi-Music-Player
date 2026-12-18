@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +47,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -198,7 +199,6 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
     }
     val isPlaybackModeActive = isShuffleActive || isRepeatActive
     val playbackModeTint = if (isPlaybackModeActive) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant
-    val playbackModeBg = if (isPlaybackModeActive) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
 
     val togglePlaybackMode = {
         if (isShuffleActive) {
@@ -460,7 +460,6 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                     }
                                     val isPlaybackModeActive = isShuffleActive || isRepeatActive
                                     val playbackModeTint = if (isPlaybackModeActive) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant
-                                    val playbackModeBg = if (isPlaybackModeActive) dominantColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
 
                                     val togglePlaybackMode = {
                                         if (isShuffleActive) {
@@ -481,37 +480,47 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Surface(
-                                            onClick = togglePlaybackMode,
+                                        LiquidGlassSurface(
+                                            modifier = Modifier.size(52.dp),
                                             shape = CircleShape,
-                                            color = playbackModeBg,
-                                            modifier = Modifier.size(52.dp)
+                                            elevation = 6.dp,
+                                            onClick = togglePlaybackMode
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
+                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                                 Icon(playbackModeIcon, contentDescription = "Modo reproducción", tint = playbackModeTint, modifier = Modifier.size(24.dp))
                                             }
                                         }
 
-                                        Surface(
-                                            onClick = { controller.seekToPrevious() },
+                                        LiquidGlassSurface(
+                                            modifier = Modifier.size(60.dp),
                                             shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                                            modifier = Modifier.size(60.dp)
+                                            elevation = 8.dp,
+                                            onClick = { controller.seekToPrevious() }
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(PlayerIcons.SkipPrevious, contentDescription = null, modifier = Modifier.size(28.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(dominantColor.copy(alpha = 0.15f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(PlayerIcons.SkipPrevious, contentDescription = null, tint = dominantColor, modifier = Modifier.size(28.dp))
                                             }
                                         }
 
-                                        Surface(
-                                            onClick = { if (ui.isPlaying) controller.pause() else controller.play() },
-                                            shape = CircleShape,
-                                            color = dominantColor.copy(alpha = 0.90f),
+                                        LiquidGlassSurface(
                                             modifier = Modifier
                                                 .size(76.dp)
-                                                .shadow(8.dp, CircleShape)
+                                                .shadow(12.dp, CircleShape),
+                                            shape = CircleShape,
+                                            elevation = 12.dp,
+                                            onClick = { if (ui.isPlaying) controller.pause() else controller.play() }
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(dominantColor.copy(alpha = 0.85f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
                                                 Icon(
                                                     imageVector = if (ui.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
                                                     contentDescription = null,
@@ -521,24 +530,29 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                             }
                                         }
 
-                                        Surface(
-                                            onClick = { controller.seekToNext() },
+                                        LiquidGlassSurface(
+                                            modifier = Modifier.size(60.dp),
                                             shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                                            modifier = Modifier.size(60.dp)
+                                            elevation = 8.dp,
+                                            onClick = { controller.seekToNext() }
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(PlayerIcons.SkipNext, contentDescription = null, modifier = Modifier.size(28.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(dominantColor.copy(alpha = 0.15f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(PlayerIcons.SkipNext, contentDescription = null, tint = dominantColor, modifier = Modifier.size(28.dp))
                                             }
                                         }
 
-                                        Surface(
-                                            onClick = { showAddToPlaylist = true },
+                                        LiquidGlassSurface(
+                                            modifier = Modifier.size(52.dp),
                                             shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                            modifier = Modifier.size(52.dp)
+                                            elevation = 6.dp,
+                                            onClick = { showAddToPlaylist = true }
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
+                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                                 Icon(
                                                     imageVector = PlayerIcons.Add,
                                                     contentDescription = "Añadir a playlist",
@@ -688,19 +702,22 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                 }
                             }
 
-                            IconButton(
-                                onClick = { currentId?.let { FavoritesManager.toggle(it) } },
-                                enabled = currentId != null,
-                                modifier = Modifier.size(36.dp)
+                            LiquidGlassSurface(
+                                modifier = Modifier.size(44.dp),
+                                shape = CircleShape,
+                                elevation = 6.dp,
+                                onClick = { currentId?.let { FavoritesManager.toggle(it) } }
                             ) {
-                                Icon(
-                                    imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
-                                    contentDescription = null,
-                                    tint = if (isFavorite) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
+                                        contentDescription = "Me gusta",
+                                        tint = if (isFavorite) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
 
                             Text(
                                 metadata?.title?.toString().orEmpty(),
@@ -731,7 +748,7 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                     border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f))
                                 ) {
                                     Text(
-                                        text = "$audioSource · $outputDevice",
+                                        text = audioSource,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = dominantColor,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -772,25 +789,41 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                 horizontalArrangement = Arrangement.spacedBy(24.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    onClick = { controller.seekToPrevious() },
+                                LiquidGlassSurface(
+                                    modifier = Modifier.size(56.dp),
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                                    modifier = Modifier.size(56.dp)
+                                    elevation = 8.dp,
+                                    onClick = { controller.seekToPrevious() }
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(PlayerIcons.SkipPrevious, contentDescription = null, modifier = Modifier.size(26.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(dominantColor.copy(alpha = 0.15f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            PlayerIcons.SkipPrevious,
+                                            contentDescription = null,
+                                            tint = dominantColor,
+                                            modifier = Modifier.size(26.dp)
+                                        )
                                     }
                                 }
-                                Surface(
-                                    onClick = { if (ui.isPlaying) controller.pause() else controller.play() },
-                                    shape = CircleShape,
-                                    color = dominantColor.copy(alpha = 0.90f),
+
+                                LiquidGlassSurface(
                                     modifier = Modifier
-                                        .size(70.dp)
-                                        .shadow(8.dp, CircleShape)
+                                        .size(72.dp)
+                                        .shadow(12.dp, CircleShape),
+                                    shape = CircleShape,
+                                    elevation = 12.dp,
+                                    onClick = { if (ui.isPlaying) controller.pause() else controller.play() }
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(dominantColor.copy(alpha = 0.85f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Icon(
                                             imageVector = if (ui.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
                                             contentDescription = null,
@@ -799,52 +832,81 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                         )
                                     }
                                 }
-                                Surface(
-                                    onClick = { controller.seekToNext() },
+
+                                LiquidGlassSurface(
+                                    modifier = Modifier.size(56.dp),
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                                    modifier = Modifier.size(56.dp)
+                                    elevation = 8.dp,
+                                    onClick = { controller.seekToNext() }
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(PlayerIcons.SkipNext, contentDescription = null, modifier = Modifier.size(26.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(dominantColor.copy(alpha = 0.15f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            PlayerIcons.SkipNext,
+                                            contentDescription = null,
+                                            tint = dominantColor,
+                                            modifier = Modifier.size(26.dp)
+                                        )
                                     }
                                 }
                             }
 
                             Row(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(24.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val inactive = MaterialTheme.colorScheme.onSurfaceVariant
-                                Surface(
-                                    onClick = togglePlaybackMode,
+
+                                LiquidGlassSurface(
+                                    modifier = Modifier.size(48.dp),
                                     shape = CircleShape,
-                                    color = playbackModeBg,
-                                    modifier = Modifier.size(44.dp)
+                                    elevation = 6.dp,
+                                    onClick = togglePlaybackMode
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(playbackModeIcon, contentDescription = "Modo de reproducción", tint = playbackModeTint, modifier = Modifier.size(20.dp))
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            playbackModeIcon,
+                                            contentDescription = "Modo de reproducción",
+                                            tint = playbackModeTint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
-                                Surface(
-                                    onClick = { showAddToPlaylist = true },
+
+                                LiquidGlassSurface(
+                                    modifier = Modifier.size(48.dp),
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                    modifier = Modifier.size(44.dp)
+                                    elevation = 6.dp,
+                                    onClick = { showAddToPlaylist = true }
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(PlayerIcons.Add, contentDescription = "Añadir a playlist", tint = inactive, modifier = Modifier.size(20.dp))
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            PlayerIcons.Add,
+                                            contentDescription = "Añadir a playlist",
+                                            tint = inactive,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
-                                Surface(
-                                    onClick = { showQueue = true },
+
+                                LiquidGlassSurface(
+                                    modifier = Modifier.size(48.dp),
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                    modifier = Modifier.size(44.dp)
+                                    elevation = 6.dp,
+                                    onClick = { showQueue = true }
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(PlayerIcons.Queue, contentDescription = "Cola", tint = inactive, modifier = Modifier.size(20.dp))
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            PlayerIcons.Queue,
+                                            contentDescription = "Cola",
+                                            tint = inactive,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
                             }
@@ -978,39 +1040,184 @@ private fun LyricsView(
     }
 }
 
-@Preview(
-    name = "Tablet Landscape Player Preview",
-    device = "spec:width=1280dp,height=800dp,dpi=240",
-    showBackground = true
-)
+@Preview(name = "Now Playing Proposal Preview", showBackground = true, widthDp = 400, heightDp = 800)
 @Composable
-fun NowPlayingTabletPreview() {
+fun NowPlayingScreenProposalPreview() {
     com.example.mifi.ui.theme.MiFiTheme(darkTheme = true) {
         Surface(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black),
+                    .background(Color(0xFF1E1E1E)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(32.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        "MiFi Tablet Player Layout Optimized",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        "Modo de dos columnas activado para pantallas grandes (Tablets / Foldables)",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color.Gray
-                    )
+                    // Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = {}) {
+                            Icon(PlayerIcons.Back, contentDescription = null, tint = Color.White)
+                        }
+                        Text("Reproduciendo", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        IconButton(onClick = {}) {
+                            Icon(PlayerIcons.MoreVert, contentDescription = null, tint = Color.White)
+                        }
+                    }
+
+                    // Album Art
+                    Box(
+                        modifier = Modifier
+                            .size(280.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Color(0xFF333333)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(PlayerIcons.Album, contentDescription = null, modifier = Modifier.size(100.dp), tint = Color(0xFFD4AF37))
+                    }
+
+                    // Favorite Button (Liquid Glass)
+                    LiquidGlassSurface(
+                        modifier = Modifier.size(44.dp),
+                        shape = CircleShape,
+                        elevation = 6.dp,
+                        onClick = {}
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(PlayerIcons.Favorite, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(22.dp))
+                        }
+                    }
+
+                    // Song Info (Title, Artist, Album, Audio Info)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("A.D.O. - Live", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text("El Tri", style = MaterialTheme.typography.titleMedium, color = Color.Gray)
+                        Spacer(Modifier.height(2.dp))
+                        Text("El Tri Unplugged", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        Spacer(Modifier.height(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFD4AF37).copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, Color(0xFFD4AF37).copy(alpha = 0.5f))
+                        ) {
+                            Text(
+                                text = "FLAC Hi-Res · 96.0 kHz · 2 canales",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFD4AF37),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    // Controls & Liquid Glass Capsule
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        LinearProgressIndicator(
+                            progress = { 0.35f },
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
+                            color = Color(0xFFD4AF37),
+                            trackColor = Color.DarkGray
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("1:15", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            Text("3:51", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LiquidGlassSurface(
+                                modifier = Modifier.size(56.dp),
+                                shape = CircleShape,
+                                elevation = 8.dp,
+                                onClick = {}
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFFD4AF37).copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(PlayerIcons.SkipPrevious, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(26.dp))
+                                }
+                            }
+
+                            LiquidGlassSurface(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .shadow(12.dp, CircleShape),
+                                shape = CircleShape,
+                                elevation = 12.dp,
+                                onClick = {}
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFFD4AF37).copy(alpha = 0.85f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(PlayerIcons.Play, contentDescription = null, tint = Color.Black, modifier = Modifier.size(34.dp))
+                                }
+                            }
+
+                            LiquidGlassSurface(
+                                modifier = Modifier.size(56.dp),
+                                shape = CircleShape,
+                                elevation = 8.dp,
+                                onClick = {}
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFFD4AF37).copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(PlayerIcons.SkipNext, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(26.dp))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                LiquidGlassSurface(modifier = Modifier.size(48.dp), shape = CircleShape, elevation = 6.dp, onClick = {}) {
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Icon(PlayerIcons.Shuffle, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                                LiquidGlassSurface(modifier = Modifier.size(48.dp), shape = CircleShape, elevation = 6.dp, onClick = {}) {
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Icon(PlayerIcons.Add, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                                LiquidGlassSurface(modifier = Modifier.size(48.dp), shape = CircleShape, elevation = 6.dp, onClick = {}) {
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Icon(PlayerIcons.Queue, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
