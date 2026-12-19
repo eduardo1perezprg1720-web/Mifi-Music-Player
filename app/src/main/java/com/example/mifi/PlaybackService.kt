@@ -12,6 +12,7 @@ import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -206,7 +207,7 @@ class PlaybackService : MediaLibraryService() {
         trackingJob = serviceScope.launch {
             while (true) {
                 delay(1.seconds)
-                if (::player.isInitialized && player.mediaItemCount > 0) {
+                if ((::player.isInitialized) && (player.mediaItemCount > 0)) {
                     persistPlaybackState()
                 }
                 if (::player.isInitialized && player.isPlaying) {
@@ -218,9 +219,9 @@ class PlaybackService : MediaLibraryService() {
                             hasRecordedCurrentSong = true
                             ListeningHistoryManager.recordPlay(songId)
                             val allSongs = MusicRepository(applicationContext).loadSongs()
-                            val currentSong = allSongs.firstOrNull { it.id == songId }
-                            if (currentSong != null) {
-                                ListeningStatsManager.recordPlayTime(duration, currentSong)
+                            val currentSong = allSongs.firstOrNull { (id) -> id == songId }
+                            currentSong?.let {
+                                ListeningStatsManager.recordPlayTime(duration, it)
                             }
                         }
                     }
@@ -326,13 +327,13 @@ class PlaybackService : MediaLibraryService() {
         val currentIndex = player.currentMediaItemIndex
         if (currentIndex !in queueIds.indices) return
 
-        playbackPreferences.edit()
-            .putString(KEY_QUEUE_IDS, queueIds.joinToString(","))
-            .putInt(KEY_CURRENT_INDEX, currentIndex)
-            .putLong(KEY_POSITION_MS, player.currentPosition.coerceAtLeast(0L))
-            .putBoolean(KEY_SHUFFLE_ENABLED, player.shuffleModeEnabled)
-            .putInt(KEY_REPEAT_MODE, player.repeatMode)
-            .apply()
+        playbackPreferences.edit {
+            putString(KEY_QUEUE_IDS, queueIds.joinToString(","))
+            putInt(KEY_CURRENT_INDEX, currentIndex)
+            putLong(KEY_POSITION_MS, player.currentPosition.coerceAtLeast(0L))
+            putBoolean(KEY_SHUFFLE_ENABLED, player.shuffleModeEnabled)
+            putInt(KEY_REPEAT_MODE, player.repeatMode)
+        }
         mayClearSavedPlayback = true
     }
 
@@ -419,13 +420,13 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun clearSavedPlayback() {
-        playbackPreferences.edit()
-            .remove(KEY_QUEUE_IDS)
-            .remove(KEY_CURRENT_INDEX)
-            .remove(KEY_POSITION_MS)
-            .remove(KEY_SHUFFLE_ENABLED)
-            .remove(KEY_REPEAT_MODE)
-            .apply()
+        playbackPreferences.edit {
+            remove(KEY_QUEUE_IDS)
+            remove(KEY_CURRENT_INDEX)
+            remove(KEY_POSITION_MS)
+            remove(KEY_SHUFFLE_ENABLED)
+            remove(KEY_REPEAT_MODE)
+        }
     }
 
     private companion object {

@@ -77,7 +77,7 @@ fun WaveformSlider(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp)
+                .height(36.dp),
         ) {
             val width = size.width
             val height = size.height
@@ -91,7 +91,7 @@ fun WaveformSlider(
                 start = Offset(0f, centerY),
                 end = Offset(width, centerY),
                 strokeWidth = 6.dp.toPx(),
-                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
             )
 
             // 2. Pista activa con el color dominante de la carátula
@@ -101,7 +101,7 @@ fun WaveformSlider(
                     start = Offset(0f, centerY),
                     end = Offset(activeWidth, centerY),
                     strokeWidth = 6.dp.toPx(),
-                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
                 )
             }
 
@@ -113,10 +113,10 @@ fun WaveformSlider(
                     colors = listOf(
                         dominantColor.copy(alpha = 0.65f),
                         dominantColor.copy(alpha = 0.25f),
-                        Color.Transparent
+                        Color.Transparent,
                     ),
                     center = Offset(activeWidth, centerY),
-                    radius = thumbRadius * 2.8f
+                    radius = thumbRadius * 2.8f,
                 ),
                 radius = thumbRadius * 2.8f,
                 center = Offset(activeWidth, centerY)
@@ -287,7 +287,7 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 24.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     val isLandscape = maxWidth > maxHeight
 
@@ -310,7 +310,7 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                     .clip(RoundedCornerShape(24.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .pointerInput(Unit) {
-                                        detectTapGestures(onTap = { showLyrics = !showLyrics })
+                                        detectTapGestures { showLyrics = !showLyrics }
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -349,8 +349,7 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                         isLoading = isLoadingLyrics,
                                         positionMs = ui.positionMs,
                                         dominantColor = dominantColor,
-                                        onSeekTo = { timeMs -> controller.seekTo(timeMs) }
-                                    )
+                                    ) { timeMs -> controller.seekTo(timeMs) }
                                 }
                             }
 
@@ -622,7 +621,7 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                         .clip(RoundedCornerShape(16.dp))
                                         .background(MaterialTheme.colorScheme.surfaceVariant)
                                         .pointerInput(Unit) {
-                                            detectTapGestures(onTap = { showLyrics = !showLyrics })
+                                            detectTapGestures { showLyrics = !showLyrics }
                                         }
                                         .pointerInput(Unit) {
                                             detectHorizontalDragGestures(
@@ -700,8 +699,7 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                             isLoading = isLoadingLyrics,
                                             positionMs = ui.positionMs,
                                             dominantColor = dominantColor,
-                                            onSeekTo = { timeMs -> controller.seekTo(timeMs) }
-                                        )
+                                        ) { timeMs -> controller.seekTo(timeMs) }
                                     }
                                 }
                             }
@@ -928,7 +926,7 @@ private fun LyricsView(
     isLoading: Boolean,
     positionMs: Long,
     dominantColor: Color,
-    onSeekTo: (Long) -> Unit
+    onSeekTo: (Long) -> Unit,
 ) {
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -956,7 +954,7 @@ private fun LyricsView(
             isLoading -> {
                 CircularProgressIndicator(color = activeColor)
             }
-            lyricsResult == null || lyricsResult.lines.isEmpty() -> {
+            (lyricsResult == null) || (lyricsResult.lines.isEmpty()) -> {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -1015,7 +1013,10 @@ private fun LyricsView(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = PaddingValues(vertical = 60.dp)
                 ) {
-                    itemsIndexed(lines, key = { i, line -> "${line.timeMs}_$i" }) { index, line ->
+                    itemsIndexed(
+                        lines,
+                        key = { index, (timeMs, _) -> index to timeMs },
+                    ) { index, (timeMs, text) ->
                         val isActive = index == activeIndex
 
                         Box(
@@ -1025,18 +1026,19 @@ private fun LyricsView(
                                 .background(
                                     if (isActive) activeColor.copy(alpha = 0.18f) else Color.Transparent
                                 )
-                                .clickable { onSeekTo(line.timeMs) }
+                                .clickable { onSeekTo(timeMs) }
                                 .padding(vertical = 8.dp, horizontal = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = line.text,
+                                text = text,
                                 style = if (isActive) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isActive) activeColor else onSurfaceMuted,
                                 textAlign = TextAlign.Center
                             )
                         }
+
                     }
                 }
             }

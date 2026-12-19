@@ -19,7 +19,7 @@ class EqualizerDialogTest {
     fun equalizerScreen_displaysTitleAndOptions() {
         composeTestRule.setContent {
             MiFiTheme {
-                EqualizerScreen(onBack = {})
+                EqualizerScreen {}
             }
         }
 

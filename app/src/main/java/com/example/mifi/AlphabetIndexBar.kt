@@ -13,8 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun AlphabetIndexBar(
@@ -40,8 +42,8 @@ fun AlphabetIndexBar(
                         val index = ((offset.y / totalHeight) * alphabet.size).toInt().coerceIn(0, alphabet.size - 1)
                         val letter = alphabet[index]
                         activeLetter = letter
-                        val targetIndex = songs.indexOfFirst {
-                            val firstChar = it.title.trim().uppercase().firstOrNull() ?: '#'
+                        val targetIndex = songs.indexOfFirst { (_, title) ->
+                            val firstChar = title.trim().uppercase().firstOrNull() ?: '#'
                             if (letter == '#') !firstChar.isLetter() else firstChar == letter
                         }
                         if (targetIndex != -1) {
@@ -55,8 +57,8 @@ fun AlphabetIndexBar(
                         val index = ((change.position.y / totalHeight) * alphabet.size).toInt().coerceIn(0, alphabet.size - 1)
                         val letter = alphabet[index]
                         activeLetter = letter
-                        val targetIndex = songs.indexOfFirst {
-                            val firstChar = it.title.trim().uppercase().firstOrNull() ?: '#'
+                        val targetIndex = songs.indexOfFirst { (_, title) ->
+                            val firstChar = title.trim().uppercase().firstOrNull() ?: '#'
                             if (letter == '#') !firstChar.isLetter() else firstChar == letter
                         }
                         if (targetIndex != -1) {
@@ -89,7 +91,12 @@ fun AlphabetIndexBar(
         activeLetter?.let { letter ->
             Box(
                 modifier = Modifier
-                    .offset(x = (-46).dp, y = (touchY - (containerHeight / 2f)).dp)
+                    .offset {
+                        IntOffset(
+                            x = (-46).dp.roundToPx(),
+                            y = (touchY - (containerHeight / 2f)).roundToInt(),
+                        )
+                    }
                     .size(46.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary),

@@ -19,7 +19,7 @@ class SettingsScreenTest {
     fun settingsScreen_displaysMainOptions() {
         composeTestRule.setContent {
             MiFiTheme {
-                SettingsScreen(onClose = {})
+                SettingsScreen {}
             }
         }
 
@@ -47,7 +47,7 @@ class SettingsScreenTest {
     fun settingsScreen_navigateToThemeOption() {
         composeTestRule.setContent {
             MiFiTheme {
-                SettingsScreen(onClose = {})
+                SettingsScreen {}
             }
         }
 

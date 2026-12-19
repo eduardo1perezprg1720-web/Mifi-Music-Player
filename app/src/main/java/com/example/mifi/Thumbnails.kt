@@ -88,7 +88,7 @@ fun rememberSongThumbnail(songId: Long?, pixels: Int = 256): ImageBitmap? {
     val isInspection = LocalInspectionMode.current
     var bitmap by remember(songId) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(songId) {
-        bitmap = if (songId == null || isInspection) {
+        bitmap = if ((songId == null) || isInspection) {
             null
         } else {
             withContext(Dispatchers.IO) {

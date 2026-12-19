@@ -24,18 +24,15 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AddToPlaylistDialog(songId: Long, onDismiss: () -> Unit) {
     val playlists by PlaylistManager.playlists.collectAsState()
-    var showCreate by remember { mutableStateOf(false) }
+    var showCreate by remember { mutableStateOf(value = false) }
 
     if (showCreate) {
-        CreatePlaylistDialog(
-            onDismiss = { showCreate = false },
-            onCreate = { name: String ->
-                PlaylistManager.create(name)
-                PlaylistManager.addSong(name, songId)
-                showCreate = false
-                onDismiss()
-            },
-        )
+        CreatePlaylistDialog(onDismiss = { showCreate = false }) { name ->
+            PlaylistManager.create(name)
+            PlaylistManager.addSong(name, songId)
+            showCreate = false
+            onDismiss()
+        }
         return
     }
 
@@ -52,11 +49,11 @@ fun AddToPlaylistDialog(songId: Long, onDismiss: () -> Unit) {
                 if (playlists.isNotEmpty()) {
                     HorizontalDivider()
                 }
-                playlists.forEach { pl ->
+                playlists.forEach { (name) ->
                     TextButton(
-                        onClick = { PlaylistManager.addSong(pl.name, songId); onDismiss() },
+                        onClick = { PlaylistManager.addSong(name, songId); onDismiss() },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(pl.name) }
+                    ) { Text(name) }
                 }
             }
         },
@@ -65,10 +62,10 @@ fun AddToPlaylistDialog(songId: Long, onDismiss: () -> Unit) {
 
 @Composable
 fun PlaylistSection(
-    playlists: List<Playlist> = PlaylistManager.playlists.collectAsState().value,
     onOpenPlaylist: (Playlist) -> Unit,
     onPickPlaylistCover: (String) -> Unit,
     modifier: Modifier = Modifier,
+    playlists: List<Playlist> = PlaylistManager.playlists.collectAsState().value,
 ) {
     var playlistToRename by remember { mutableStateOf<String?>(null) }
     val customImages by PlaylistImageManager.customImages.collectAsState()
@@ -77,11 +74,10 @@ fun PlaylistSection(
         RenamePlaylistDialog(
             oldName = playlistToRename!!,
             onDismiss = { playlistToRename = null },
-            onRename = { newName ->
-                PlaylistManager.rename(playlistToRename!!, newName)
-                playlistToRename = null
-            },
-        )
+        ) { newName ->
+            PlaylistManager.rename(playlistToRename!!, newName)
+            playlistToRename = null
+        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -108,10 +104,10 @@ fun PlaylistSection(
                 ),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                items(playlists, key = { it.name }) { playlist ->
-                    var menuExpanded by remember { mutableStateOf(false) }
-                    val firstSongId = playlist.songIds.firstOrNull()
-                    val customCoverPath = customImages[playlist.name]
+                items(playlists, key = Playlist::name) { (name, songIds) ->
+                    var menuExpanded by remember { mutableStateOf(value = false) }
+                    val firstSongId = songIds.firstOrNull()
+                    val customCoverPath = customImages[name]
                     var coverBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
                     LaunchedEffect(customCoverPath) {
@@ -129,7 +125,7 @@ fun PlaylistSection(
                     ListItem(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { onOpenPlaylist(playlist) },
+                            .clickable { onOpenPlaylist(Playlist(name, songIds)) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         leadingContent = {
                             if (coverBitmap != null) {
@@ -164,8 +160,8 @@ fun PlaylistSection(
                                 }
                             }
                         },
-                        headlineContent = { Text(playlist.name, maxLines = 1) },
-                        supportingContent = { Text("${playlist.songIds.size} canciones") },
+                        headlineContent = { Text(name, maxLines = 1) },
+                        supportingContent = { Text("${songIds.size} canciones") },
                         trailingContent = {
                             Box {
                                 IconButton(onClick = { menuExpanded = true }) {
@@ -182,14 +178,14 @@ fun PlaylistSection(
                                         text = { Text("Cambiar nombre") },
                                         onClick = {
                                             menuExpanded = false
-                                            playlistToRename = playlist.name
+                                            playlistToRename = name
                                         },
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Cambiar carátula") },
                                         onClick = {
                                             menuExpanded = false
-                                            onPickPlaylistCover(playlist.name)
+                                            onPickPlaylistCover(name)
                                         },
                                     )
                                     if (customCoverPath != null) {
@@ -197,7 +193,7 @@ fun PlaylistSection(
                                             text = { Text("Restaurar carátula predeterminada") },
                                             onClick = {
                                                 menuExpanded = false
-                                                PlaylistImageManager.removeCustomImage(playlist.name)
+                                                PlaylistImageManager.removeCustomImage(name)
                                             },
                                         )
                                     }
@@ -205,7 +201,7 @@ fun PlaylistSection(
                                         text = { Text("Eliminar") },
                                         onClick = {
                                             menuExpanded = false
-                                            PlaylistManager.delete(playlist.name)
+                                            PlaylistManager.delete(name)
                                         },
                                     )
                                 }

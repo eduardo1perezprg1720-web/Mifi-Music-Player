@@ -27,7 +27,8 @@ fun ListeningStatsScreen(
         ListeningStatsManager.loadStats(songs)
     }
 
-    val statsState by ListeningStatsManager.stats.collectAsState()
+    val (totalPlayTimeMinutes, totalPlaysCount, topSongs, topArtists, _) =
+        ListeningStatsManager.stats.collectAsState().value
 
     BackHandler(onBack = onBack)
 
@@ -73,11 +74,11 @@ fun ListeningStatsScreen(
                     ) {
                         Text("Tiempo Escuchado", style = MaterialTheme.typography.labelMedium)
                         Spacer(Modifier.height(8.dp))
-                        val hours = (statsState.totalPlayTimeMinutes / 60.0)
-                        val timeStr = if (statsState.totalPlayTimeMinutes >= 60L) {
+                        val hours = (totalPlayTimeMinutes / 60.0)
+                        val timeStr = if (totalPlayTimeMinutes >= 60L) {
                             "%.1f hrs".format(hours)
                         } else {
-                            "${statsState.totalPlayTimeMinutes} min"
+                            "$totalPlayTimeMinutes min"
                         }
                         Text(timeStr, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     }
@@ -95,7 +96,7 @@ fun ListeningStatsScreen(
                         Text("Reproducciones", style = MaterialTheme.typography.labelMedium)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            statsState.totalPlaysCount.toString(),
+                            totalPlaysCount.toString(),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -104,7 +105,7 @@ fun ListeningStatsScreen(
             }
 
             // Top Canciones
-            if (statsState.topSongs.isNotEmpty()) {
+            if (topSongs.isNotEmpty()) {
                 Text(
                     "Top Canciones",
                     style = MaterialTheme.typography.titleMedium,
@@ -116,7 +117,7 @@ fun ListeningStatsScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
                 ) {
                     Column(modifier = Modifier.padding(8.dp)) {
-                        statsState.topSongs.forEachIndexed { index, stat ->
+                        topSongs.forEachIndexed { index, (_, name, subtitle, count) ->
                             ListItem(
                                 leadingContent = {
                                     Box(
@@ -134,11 +135,11 @@ fun ListeningStatsScreen(
                                         )
                                     }
                                 },
-                                headlineContent = { Text(stat.name, maxLines = 1, fontWeight = FontWeight.SemiBold) },
-                                supportingContent = { Text(stat.subtitle, maxLines = 1) },
+                                headlineContent = { Text(name, maxLines = 1, fontWeight = FontWeight.SemiBold) },
+                                supportingContent = { Text(subtitle, maxLines = 1) },
                                 trailingContent = {
                                     Text(
-                                        "${stat.count} reproducciones",
+                                        "$count reproducciones",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -150,7 +151,7 @@ fun ListeningStatsScreen(
             }
 
             // Top Artistas
-            if (statsState.topArtists.isNotEmpty()) {
+            if (topArtists.isNotEmpty()) {
                 Text(
                     "Top Artistas",
                     style = MaterialTheme.typography.titleMedium,
@@ -162,7 +163,7 @@ fun ListeningStatsScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
                 ) {
                     Column(modifier = Modifier.padding(8.dp)) {
-                        statsState.topArtists.forEachIndexed { index, stat ->
+                        topArtists.forEachIndexed { index, (_, name, subtitle, _) ->
                             ListItem(
                                 leadingContent = {
                                     Box(
@@ -180,15 +181,15 @@ fun ListeningStatsScreen(
                                         )
                                     }
                                 },
-                                headlineContent = { Text(stat.name, maxLines = 1, fontWeight = FontWeight.SemiBold) },
-                                supportingContent = { Text(stat.subtitle, maxLines = 1) },
+                                headlineContent = { Text(name, maxLines = 1, fontWeight = FontWeight.SemiBold) },
+                                supportingContent = { Text(subtitle, maxLines = 1) },
                             )
                         }
                     }
                 }
             }
 
-            if (statsState.totalPlaysCount == 0) {
+            if (totalPlaysCount == 0) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

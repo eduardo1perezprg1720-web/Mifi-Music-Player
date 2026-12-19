@@ -32,7 +32,7 @@ fun AlbumGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        items(albums, key = { it.name + it.artist }) { album ->
+        items(albums, key = { (name, artist) -> name + artist }) { album ->
             Column(
                 modifier = Modifier.clickable { onClick(album) },
                 horizontalAlignment = Alignment.CenterHorizontally,

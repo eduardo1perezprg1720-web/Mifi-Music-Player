@@ -101,11 +101,12 @@ fun DetailScreen(
     hasCustomCover: Boolean = false,
 ) {
     var sortOption by remember { mutableStateOf(SongSortOption.TRACK_ASC) }
-    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(value = false) }
     val sortedSongs = remember(songs, sortOption) { songs.applySort(sortOption) }
 
     val themeMode by ThemeManager.mode.collectAsState()
-    val isStandardTheme = themeMode == ThemeMode.DARK || themeMode == ThemeMode.LIGHT || themeMode == ThemeMode.SYSTEM
+    val isStandardTheme =
+        (themeMode == ThemeMode.DARK) || (themeMode == ThemeMode.LIGHT) || (themeMode == ThemeMode.SYSTEM)
 
     val thumbnailArt = rememberSongThumbnail(representativeSongId)
     val dominantColor = rememberDominantColor(thumbnailArt)
@@ -144,8 +145,8 @@ fun DetailScreen(
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            if (playlistNameForCover != null && onPickPlaylistCover != null) {
-                var coverMenuExpanded by remember { mutableStateOf(false) }
+            if ((playlistNameForCover != null) && (onPickPlaylistCover != null)) {
+                var coverMenuExpanded by remember { mutableStateOf(value = false) }
                 Box {
                     IconButton(onClick = { coverMenuExpanded = true }) {
                         Icon(PlayerIcons.MoreVert, contentDescription = "Opciones de carátula")
@@ -164,7 +165,7 @@ fun DetailScreen(
                                 onPickPlaylistCover(playlistNameForCover)
                             },
                         )
-                        if (hasCustomCover && onRemovePlaylistCover != null) {
+                        if ((hasCustomCover) && (onRemovePlaylistCover != null)) {
                             DropdownMenuItem(
                                 text = { Text("Restaurar carátula predeterminada") },
                                 onClick = {
@@ -289,18 +290,24 @@ fun DetailScreen(
                 }
             }
 
-            itemsIndexed(sortedSongs, key = { _, song -> song.id }) { index, song ->
+            itemsIndexed(sortedSongs, key = ::detailSongKey) { index, song ->
+                val (songId) = song
                 SongRow(
                     song = song,
-                    isFavorite = song.id in favorites,
-                    isCurrent = song.id == currentPlayingId,
+                    isFavorite = songId in favorites,
+                    isCurrent = songId == currentPlayingId,
                     onClick = { onPlaySongs(sortedSongs, index) },
-                    onToggleFavorite = { FavoritesManager.toggle(song.id) },
+                    onToggleFavorite = { FavoritesManager.toggle(songId) },
                     onPlayNext = { onAddNext(song) },
                     onAddToEnd = { onAddToEnd(song) },
-                    onDelete = { onDelete(song) },
-                )
+                ) {
+                    onDelete(song)
+                }
+
             }
         }
     }
 }
+
+@Suppress("UNUSED_PARAMETER")
+private fun detailSongKey(index: Int, song: Song): Long = song.id

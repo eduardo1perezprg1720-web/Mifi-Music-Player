@@ -34,8 +34,7 @@ class QueueScreenTest {
                     dominantColor = Color.Blue,
                     onDismiss = {},
                     onItemClick = {},
-                    onRemoveItem = {},
-                )
+                ) {}
             }
         }
 
@@ -60,8 +59,7 @@ class QueueScreenTest {
                     dominantColor = Color.Blue,
                     onDismiss = {},
                     onItemClick = {},
-                    onRemoveItem = {},
-                )
+                ) {}
             }
         }
 
@@ -82,8 +80,7 @@ class QueueScreenTest {
                     dominantColor = Color.Blue,
                     onDismiss = {},
                     onItemClick = { index -> clickedIndex = index },
-                    onRemoveItem = {},
-                )
+                ) {}
             }
         }
 
@@ -104,8 +101,7 @@ class QueueScreenTest {
                     dominantColor = Color.Blue,
                     onDismiss = { dismissed = true },
                     onItemClick = {},
-                    onRemoveItem = {},
-                )
+                ) {}
             }
         }
 

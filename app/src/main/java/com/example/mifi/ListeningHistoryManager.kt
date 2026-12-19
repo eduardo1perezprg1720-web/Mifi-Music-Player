@@ -115,7 +115,7 @@ object ListeningHistoryManager {
             }
         }
 
-        val topSongId = songCountMap.maxByOrNull { it.value }?.key
+        val topSongId = songCountMap.maxByOrNull { (_, count) -> count }?.key
         val topSong = songs.firstOrNull { (id) -> id == topSongId }
         val topSongPlays = topSongId?.let { songCountMap[it] } ?: 0
 
@@ -172,7 +172,7 @@ object ListeningHistoryManager {
 
                 val weekEvents = monthEvents.filter { event ->
                     val date = Instant.ofEpochMilli(event.timestamp).atZone(zone).toLocalDate()
-                    date.dayOfMonth in startDay..endDay
+                    date.dayOfMonth in (startDay..endDay)
                 }
 
                 val (topSongPair, topArtistPair) = computeTopForEvents(weekEvents, songs)

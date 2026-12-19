@@ -101,10 +101,10 @@ object UpdateChecker {
                         )
                     }
                 } else {
-                    UpdateInfo(currentVersion, null, null, null, false)
+                    UpdateInfo(currentVersion, null, null, null, isUpdateAvailable = false)
                 }
             }.getOrElse {
-                UpdateInfo(currentVersion, null, null, null, false)
+                UpdateInfo(currentVersion, null, null, null, isUpdateAvailable = false)
             }
         }
     }
@@ -114,10 +114,11 @@ object UpdateChecker {
         currentVersion: String,
         onNewVersionAvailable: (String, String) -> Unit,
     ) {
-        val info = getUpdateDetails(context, currentVersion)
-        if (info.isUpdateAvailable && info.newVersion != null && info.downloadUrl != null) {
+        val (_, newVersion, downloadUrl, _, isUpdateAvailable) =
+            getUpdateDetails(context, currentVersion)
+        if ((isUpdateAvailable) && (newVersion != null) && (downloadUrl != null)) {
             withContext(Dispatchers.Main) {
-                onNewVersionAvailable(info.newVersion, info.downloadUrl)
+                onNewVersionAvailable(newVersion, downloadUrl)
             }
         }
     }

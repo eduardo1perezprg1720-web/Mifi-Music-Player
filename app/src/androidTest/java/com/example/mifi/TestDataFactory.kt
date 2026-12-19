@@ -1,33 +1,10 @@
 package com.example.mifi
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 
 object TestDataFactory {
-
-    fun createMockSong(
-        id: Long = 1L,
-        title: String = "Test Song Title",
-        artist: String = "Test Artist",
-        album: String = "Test Album",
-        durationMs: Long = 210000L,
-    ): Song {
-        return Song(
-            id = id,
-            title = title,
-            artist = artist,
-            album = album,
-            durationMs = durationMs,
-            mimeType = "audio/mpeg",
-            uri = Uri.parse("content://media/external/audio/media/$id"),
-            dateAdded = 1600000000L,
-            folderPath = "/sdcard/Music",
-            dataPath = "/sdcard/Music/test_song.mp3",
-            trackNumber = 1,
-        )
-    }
 
     fun createMockMediaItem(
         id: String = "1",
