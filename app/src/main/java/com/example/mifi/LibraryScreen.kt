@@ -85,8 +85,19 @@ fun LibraryScreen() {
 
     var showPlayer by remember { mutableStateOf(value = false) }
     var showSettings by remember { mutableStateOf(value = false) }
+    var showCreatePlaylist by remember { mutableStateOf(value = false) }
     var selectedTab by remember { mutableStateOf(LibraryTab.CANCIONES) }
     var isDetailActive by remember { mutableStateOf(value = false) }
+
+    if (showCreatePlaylist) {
+        CreatePlaylistDialog(
+            onDismiss = { showCreatePlaylist = false },
+            onCreate = { name ->
+                PlaylistManager.create(name)
+                showCreatePlaylist = false
+            },
+        )
+    }
 
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(value = false) }
@@ -353,6 +364,10 @@ fun LibraryScreen() {
                         onOpen = { showPlayer = true },
                         selectedTab = selectedTab,
                         onTabSelected = { selectedTab = it },
+                        onCreatePlaylist = {
+                            PlaylistManager.init(context)
+                            showCreatePlaylist = true
+                        },
                     ) { searchOpen = !searchOpen }
                 }
             ) { padding ->
