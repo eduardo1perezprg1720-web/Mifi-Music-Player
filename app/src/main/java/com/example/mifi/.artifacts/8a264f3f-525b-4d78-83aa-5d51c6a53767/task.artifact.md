@@ -1,0 +1,8 @@
+- `[x]` Extraer AlphabetIndexBar.kt
+- `[x]` Extraer AlbumViews.kt
+- `[x]` Extraer ArtistViews.kt
+- `[x]` Extraer FolderViews.kt
+- `[x]` Extraer PlaylistViews.kt
+- `[x]` Extraer DetailScreen.kt
+- `[x]` Refactorizar y simplificar LibraryContent.kt
+- `[x]` Verificar compilación, pruebas instrumentadas y análisis estático
