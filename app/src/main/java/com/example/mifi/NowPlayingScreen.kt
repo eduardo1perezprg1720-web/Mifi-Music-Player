@@ -373,15 +373,19 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                             style = MaterialTheme.typography.titleMedium,
                                             color = Color.White.copy(alpha = 0.9f)
                                         )
-                                        IconButton(
-                                            onClick = { currentId?.let { FavoritesManager.toggle(it) } },
-                                            enabled = currentId != null
+                                        LiquidGlassSurface(
+                                            modifier = Modifier.size(44.dp),
+                                            shape = CircleShape,
+                                            elevation = 6.dp,
+                                            onClick = currentId?.let { id ->
+                                                { FavoritesManager.toggle(id) }
+                                            }
                                         ) {
                                             Icon(
                                                 imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
-                                                contentDescription = null,
+                                                contentDescription = "Me gusta",
                                                 tint = if (isFavorite) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(28.dp)
+                                                modifier = Modifier.size(22.dp)
                                             )
                                         }
                                     }

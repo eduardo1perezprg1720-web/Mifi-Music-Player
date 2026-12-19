@@ -1,13 +1,17 @@
 package com.example.mifi
 
+import android.Manifest
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -42,10 +46,15 @@ class PlaybackService : MediaLibraryService() {
     private var trackingJob: Job? = null
     private var currentPlayingSongId: Long? = null
     private var hasRecordedCurrentSong = false
+    private var isRestoringPlayback = false
+    private var mayClearSavedPlayback = false
 
     private var mediaLibrarySession: MediaLibrarySession? = null
     private lateinit var player: ExoPlayer
     private lateinit var audioManager: AudioManager
+    private val playbackPreferences by lazy {
+        getSharedPreferences(PLAYBACK_PREFERENCES, MODE_PRIVATE)
+    }
 
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = updateOutputDeviceLabel()
@@ -197,6 +206,9 @@ class PlaybackService : MediaLibraryService() {
         trackingJob = serviceScope.launch {
             while (true) {
                 delay(1.seconds)
+                if (::player.isInitialized && player.mediaItemCount > 0) {
+                    persistPlaybackState()
+                }
                 if (::player.isInitialized && player.isPlaying) {
                     val duration = player.duration
                     val position = player.currentPosition
@@ -229,6 +241,10 @@ class PlaybackService : MediaLibraryService() {
                 currentPlayingSongId = mediaItem?.mediaId?.toLongOrNull()
                 hasRecordedCurrentSong = false
             }
+
+            override fun onEvents(player: Player, events: Player.Events) {
+                persistPlaybackState()
+            }
         })
 
         ReplayGainManager.player = player
@@ -246,6 +262,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
         audioManager.registerAudioDeviceCallback(deviceCallback, null)
+        restoreSavedPlayback()
     }
 
     private fun updateOutputDeviceLabel() {
@@ -272,12 +289,14 @@ class PlaybackService : MediaLibraryService() {
     ): MediaLibrarySession? = mediaLibrarySession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        persistPlaybackState()
         if (!player.playWhenReady || player.mediaItemCount == 0) {
             stopSelf()
         }
     }
 
     override fun onDestroy() {
+        persistPlaybackState()
         serviceJob.cancel()
         audioManager.unregisterAudioDeviceCallback(deviceCallback)
         EqualizerManager.release()
@@ -288,6 +307,135 @@ class PlaybackService : MediaLibraryService() {
             mediaLibrarySession = null
         }
         super.onDestroy()
+    }
+
+    private fun persistPlaybackState() {
+        if (!::player.isInitialized || isRestoringPlayback) return
+
+        if (player.mediaItemCount == 0) {
+            if (mayClearSavedPlayback) clearSavedPlayback()
+            return
+        }
+
+        val queueIds = mutableListOf<Long>()
+        for (index in 0 until player.mediaItemCount) {
+            val id = player.getMediaItemAt(index).mediaId.toLongOrNull() ?: return
+            if (id <= 0L) return
+            queueIds.add(id)
+        }
+        val currentIndex = player.currentMediaItemIndex
+        if (currentIndex !in queueIds.indices) return
+
+        playbackPreferences.edit()
+            .putString(KEY_QUEUE_IDS, queueIds.joinToString(","))
+            .putInt(KEY_CURRENT_INDEX, currentIndex)
+            .putLong(KEY_POSITION_MS, player.currentPosition.coerceAtLeast(0L))
+            .putBoolean(KEY_SHUFFLE_ENABLED, player.shuffleModeEnabled)
+            .putInt(KEY_REPEAT_MODE, player.repeatMode)
+            .apply()
+        mayClearSavedPlayback = true
+    }
+
+    private fun restoreSavedPlayback() {
+        val queueIdsValue = playbackPreferences.getString(KEY_QUEUE_IDS, null)
+        if (queueIdsValue == null) {
+            mayClearSavedPlayback = true
+            return
+        }
+
+        val queueIds = parsePlaybackQueueIds(queueIdsValue)
+        if (queueIds == null) {
+            clearSavedPlayback()
+            mayClearSavedPlayback = true
+            return
+        }
+
+        val savedCurrentIndex =
+            playbackPreferences.getInt(KEY_CURRENT_INDEX, 0).coerceIn(queueIds.indices)
+        val savedPositionMs = playbackPreferences.getLong(KEY_POSITION_MS, 0L).coerceAtLeast(0L)
+        val shuffleEnabled = playbackPreferences.getBoolean(KEY_SHUFFLE_ENABLED, false)
+        val repeatMode = when (playbackPreferences.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)) {
+            Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ONE
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ALL
+            else -> Player.REPEAT_MODE_OFF
+        }
+
+        val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (ContextCompat.checkSelfPermission(this, audioPermission) != PackageManager.PERMISSION_GRANTED) {
+            Log.w(TAG, "Playback restore skipped because audio permission is not granted.")
+            return
+        }
+
+        isRestoringPlayback = true
+        serviceScope.launch {
+            var restoreAttemptCompleted = false
+            try {
+                val songsById = MusicRepository(applicationContext)
+                    .loadSongs()
+                    .associateBy { it.id }
+
+                if (player.mediaItemCount == 0) {
+                    val restoredQueue = resolvePlaybackQueue(
+                        savedMediaIds = queueIds,
+                        savedCurrentIndex = savedCurrentIndex,
+                        savedPositionMs = savedPositionMs,
+                        availableMediaIds = songsById.keys,
+                    )
+
+                    if (restoredQueue == null) {
+                        clearSavedPlayback()
+                    } else {
+                        val currentSong =
+                            songsById.getValue(restoredQueue.mediaIds[restoredQueue.currentIndex])
+                        val positionMs = restoredQueue.positionMs
+                            .coerceAtMost(currentSong.durationMs.coerceAtLeast(0L))
+
+                        player.setMediaItems(
+                            restoredQueue.mediaIds.map { songsById.getValue(it).toMediaItem() },
+                            restoredQueue.currentIndex,
+                            positionMs,
+                        )
+                        player.shuffleModeEnabled = shuffleEnabled
+                        player.repeatMode = repeatMode
+                        player.prepare()
+                        player.pause()
+                    }
+                }
+                restoreAttemptCompleted = true
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Playback restore could not access the audio library.", error)
+            } finally {
+                isRestoringPlayback = false
+                if (restoreAttemptCompleted) {
+                    mayClearSavedPlayback = true
+                    persistPlaybackState()
+                }
+            }
+        }
+    }
+
+    private fun clearSavedPlayback() {
+        playbackPreferences.edit()
+            .remove(KEY_QUEUE_IDS)
+            .remove(KEY_CURRENT_INDEX)
+            .remove(KEY_POSITION_MS)
+            .remove(KEY_SHUFFLE_ENABLED)
+            .remove(KEY_REPEAT_MODE)
+            .apply()
+    }
+
+    private companion object {
+        const val TAG = "PlaybackService"
+        const val PLAYBACK_PREFERENCES = "playback_state"
+        const val KEY_QUEUE_IDS = "queue_ids"
+        const val KEY_CURRENT_INDEX = "current_index"
+        const val KEY_POSITION_MS = "position_ms"
+        const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
+        const val KEY_REPEAT_MODE = "repeat_mode"
     }
 }
 
