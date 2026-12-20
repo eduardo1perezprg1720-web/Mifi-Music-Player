@@ -39,10 +39,10 @@ private sealed class LibraryDestination {
 }
 
 private fun List<Song>.matching(q: String): List<Song> =
-    if (q.isEmpty()) this else filter { (_, title, artist, album) ->
-        title.contains(q, ignoreCase = true) ||
-            artist.contains(q, ignoreCase = true) ||
-            album.contains(q, ignoreCase = true)
+    if (q.isEmpty()) this else filter { song ->
+        song.title.contains(q, ignoreCase = true) ||
+            song.artist.contains(q, ignoreCase = true) ||
+            song.album.contains(q, ignoreCase = true)
     }
 
 @Composable
@@ -156,7 +156,7 @@ fun LibraryContent(
                 onPlaySongs = onPlaySongs,
                 onAddNext = onAddNext,
                 onAddToEnd = onAddToEnd,
-                onDelete = { song -> PlaylistManager.removeSong(dest.playlist.name, song.id) },
+                onDelete = { PlaylistManager.removeSong(dest.playlist.name, it.id) },
                 onPickPlaylistCover = onPickPlaylistCover,
                 onRemovePlaylistCover = { name -> PlaylistImageManager.removeCustomImage(name) },
                 hasCustomCover = hasCustomCover,
@@ -164,10 +164,9 @@ fun LibraryContent(
             return
         }
         is LibraryDestination.ListeningStats -> {
-            ListeningStatsScreen(
-                songs = songs,
-                onBack = { destination = LibraryDestination.Tabs },
-            )
+            ListeningStatsScreen(songs = songs) {
+                destination = LibraryDestination.Tabs
+            }
             return
         }
         LibraryDestination.Tabs -> Unit
@@ -359,7 +358,7 @@ fun SongRow(
         leadingContent = {
             AlbumArtThumbnail(songId = song.id, size = 48.dp, pixels = 128)
         },
-        headlineContent = {
+        content = {
             Text(
                 song.title,
                 maxLines = 1,
@@ -443,14 +442,16 @@ private fun HistorySection(
         recentIds.mapNotNull { id -> songs.firstOrNull { it.id == id } }
     }
 
-    val (topSongPair, topArtistPair) = remember(playEvents, songs) {
+    val weeklyTops = remember(playEvents, songs) {
         ListeningHistoryManager.getCurrentWeekTop(songs)
     }
+    val topSongPair = weeklyTops.first
+    val topArtistPair = weeklyTops.second
     val monthlySummaries = remember(playEvents, songs) {
         ListeningHistoryManager.getMonthlySummaries(songs)
     }
 
-    var showMonthlyDialog by remember { mutableStateOf(false) }
+    var showMonthlyDialog by remember { mutableStateOf(value = false) }
 
     if (showMonthlyDialog) {
         AlertDialog(
@@ -588,7 +589,7 @@ private fun HistorySection(
                             Spacer(Modifier.height(6.dp))
                             val topArtist = topArtistPair.first
                             val representativeSong = topArtist?.let { artistName -> songs.firstOrNull { it.artist.equals(artistName, ignoreCase = true) } }
-                            if (topArtist != null && representativeSong != null) {
+                            if ((topArtist != null) && (representativeSong != null)) {
                                 ArtistAvatar(artistName = topArtist, representativeSongId = representativeSong.id, size = 80.dp)
                                 Spacer(Modifier.height(6.dp))
                                 Text(topArtist, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center)

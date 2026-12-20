@@ -128,7 +128,7 @@ fun FolderList(
                 leadingContent = {
                     FolderArtThumbnail(songs = folder.songs, size = 48.dp)
                 },
-                headlineContent = { Text(folder.name, maxLines = 1) },
+                content = { Text(folder.name, maxLines = 1) },
                 trailingContent = {
                     Text("${folder.songs.size} canciones", style = MaterialTheme.typography.bodySmall)
                 },

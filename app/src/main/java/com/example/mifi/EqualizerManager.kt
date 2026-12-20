@@ -73,8 +73,8 @@ object EqualizerManager {
     }
 
     fun reset() {
-        for ((index, _, _) in state.value.bands) {
-            setBandLevel(index, 0)
+        for (band in state.value.bands) {
+            setBandLevel(band.index, 0)
         }
     }
 

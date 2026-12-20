@@ -25,6 +25,7 @@ import androidx.media3.session.SessionToken
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 @Stable
 class LibraryPlaybackState internal constructor(
@@ -47,7 +48,7 @@ class LibraryPlaybackState internal constructor(
     fun refreshCurrentMediaItem() {
         val player = controller ?: return
         val currentId = player.currentMediaItem?.mediaId ?: return
-        val song = songs.firstOrNull { it.id.toString() == currentId } ?: return
+        val song = songs.firstOrNull { [id] -> id.toString() == currentId } ?: return
         val index = player.currentMediaItemIndex
         if (index == C.INDEX_UNSET) return
 
@@ -100,12 +101,12 @@ fun rememberLibraryPlaybackState(isInspection: Boolean): LibraryPlaybackState {
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
     val initialPermissionGranted = isInspection ||
-        ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED
+        (ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED)
     val state = remember(context, isInspection) {
         LibraryPlaybackState(context.applicationContext, audioPermission, initialPermissionGranted)
     }
     val notificationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
+        ActivityResultContracts.RequestPermission(),
     ) { }
     val scope = rememberCoroutineScope()
 
@@ -117,7 +118,7 @@ fun rememberLibraryPlaybackState(isInspection: Boolean): LibraryPlaybackState {
             val future = MediaController.Builder(context, token).buildAsync()
             future.addListener(
                 { state.controller = runCatching { future.get() }.getOrNull() },
-                ContextCompat.getMainExecutor(context)
+                ContextCompat.getMainExecutor(context),
             )
             onDispose {
                 MediaController.releaseFuture(future)
@@ -151,7 +152,7 @@ fun rememberLibraryPlaybackState(isInspection: Boolean): LibraryPlaybackState {
             val observer = MediaStoreAudioObserver(context.contentResolver) {
                 refreshJob?.cancel()
                 refreshJob = scope.launch {
-                    delay(350)
+                    delay(350.milliseconds)
                     state.reloadSongs()
                 }
             }

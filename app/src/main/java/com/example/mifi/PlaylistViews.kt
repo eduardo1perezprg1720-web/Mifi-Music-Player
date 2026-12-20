@@ -160,7 +160,7 @@ fun PlaylistSection(
                                 }
                             }
                         },
-                        headlineContent = { Text(name, maxLines = 1) },
+                        content = { Text(name, maxLines = 1) },
                         supportingContent = { Text("${songIds.size} canciones") },
                         trailingContent = {
                             Box {

@@ -162,7 +162,7 @@ fun QueueScreenContent(
                                         }
                                     }
                                 },
-                                headlineContent = {
+                                content = {
                                     Text(
                                         mediaItem?.mediaMetadata?.title?.toString().orEmpty(),
                                         maxLines = 1,
@@ -210,7 +210,7 @@ fun QueueScreenContent(
                                     .clickable {
                                         onItemClick(index)
                                     },
-                                headlineContent = {
+                                content = {
                                     Text(item.mediaMetadata.title?.toString().orEmpty(), maxLines = 1)
                                 },
                                 supportingContent = {

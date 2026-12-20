@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,7 +83,15 @@ fun WaveformSlider(
     val sliderSemantics = sliderContentDescription?.let { description ->
         Modifier.semantics { contentDescription = description }
     } ?: Modifier
-    val currentValue = value.coerceIn(0f, maxValue)
+    val currentValue = value.coerceIn(valueRange.start, valueRange.endInclusive)
+    val sliderState = remember(valueRange) {
+        SliderState(value = currentValue, trackRange = valueRange)
+    }
+    SideEffect {
+        if ((!sliderState.isDragging) && (sliderState.value != currentValue)) {
+            sliderState.value = currentValue
+        }
+    }
 
     Box(
         modifier = modifier
@@ -97,7 +106,7 @@ fun WaveformSlider(
         ) {
             val width = size.width
             val height = size.height
-            val progressFraction = (currentValue / maxValue).coerceIn(0f, 1f)
+            val progressFraction = (sliderState.value / maxValue).coerceIn(0f, 1f)
             val activeWidth = width * progressFraction
             val centerY = height * 0.5f
 
@@ -135,34 +144,36 @@ fun WaveformSlider(
                     radius = thumbRadius * 2.8f,
                 ),
                 radius = thumbRadius * 2.8f,
-                center = Offset(activeWidth, centerY)
+                center = Offset(activeWidth, centerY),
             )
 
             drawCircle(
                 color = Color.White,
                 radius = thumbRadius,
-                center = Offset(activeWidth, centerY)
+                center = Offset(activeWidth, centerY),
             )
 
             drawCircle(
                 color = dominantColor,
                 radius = thumbRadius * 0.7f,
-                center = Offset(activeWidth, centerY)
+                center = Offset(activeWidth, centerY),
             )
         }
 
         Slider(
-            value = currentValue,
-            onValueChange = onValueChange,
+            state = sliderState,
+            onValueChange = { newValue ->
+                sliderState.value = newValue
+                onValueChange(newValue)
+            },
             onValueChangeFinished = onValueChangeFinished,
-            valueRange = valueRange,
             enabled = enabled,
             colors = SliderDefaults.colors(
                 thumbColor = Color.Transparent,
                 activeTrackColor = Color.Transparent,
-                inactiveTrackColor = Color.Transparent
+                inactiveTrackColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth().then(sliderSemantics)
+            modifier = Modifier.fillMaxWidth().then(sliderSemantics),
         )
     }
 }
@@ -191,16 +202,20 @@ fun NowPlayingScreen(
     val currentId = ui.mediaItem?.mediaId?.toLongOrNull()
     val isFavorite = (currentId != null) && (currentId in favorites)
     val currentSong = remember(librarySongs, currentId) {
-        librarySongs.firstOrNull { it.id == currentId }
+        librarySongs.firstOrNull { [id] -> id == currentId }
     }
     val albumInfo = remember(librarySongs, currentSong?.id) {
-        currentSong?.let { song ->
-            librarySongs.toAlbums().firstOrNull { album -> album.songs.any { it.id == song.id } }
+        currentSong?.let { [songId] ->
+            librarySongs.toAlbums().firstOrNull { [_, _, albumSongs] ->
+                albumSongs.any { [id] -> id == songId }
+            }
         }
     }
     val artistInfo = remember(librarySongs, currentSong?.id) {
-        currentSong?.let { song ->
-            librarySongs.toArtists().firstOrNull { artist -> artist.songs.any { it.id == song.id } }
+        currentSong?.let { [songId] ->
+            librarySongs.toArtists().firstOrNull { [_, artistSongs] ->
+                artistSongs.any { [id] -> id == songId }
+            }
         }
     }
 
@@ -210,14 +225,14 @@ fun NowPlayingScreen(
     val context = LocalContext.current
 
     val cyclePlaybackMode = {
-        val nextMode = nextPlaybackMode(
+        val [isShuffleEnabled, repeatMode] = nextPlaybackMode(
             PlaybackModeState(
                 isShuffleEnabled = controller.shuffleModeEnabled,
                 repeatMode = controller.repeatMode,
             ),
         )
-        controller.shuffleModeEnabled = nextMode.isShuffleEnabled
-        controller.repeatMode = nextMode.repeatMode
+        controller.shuffleModeEnabled = isShuffleEnabled
+        controller.repeatMode = repeatMode
     }
 
     var pendingSetAs by remember { mutableStateOf<Pair<Uri, Int>?>(null) }
@@ -300,8 +315,8 @@ fun NowPlayingScreen(
         )
     }
 
-    var showDeleteConfirmation by remember { mutableStateOf(false) }
-    if (showDeleteConfirmation && currentSong != null) {
+    var showDeleteConfirmation by remember { mutableStateOf(value = false) }
+    if ((showDeleteConfirmation) && (currentSong != null)) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmation = false },
             title = { Text("Eliminar canción") },
@@ -322,17 +337,16 @@ fun NowPlayingScreen(
         )
     }
 
-    var showTrackDetails by remember { mutableStateOf(false) }
-    if (showTrackDetails && currentSong != null) {
+    var showTrackDetails by remember { mutableStateOf(value = false) }
+    if ((showTrackDetails) && (currentSong != null)) {
         TrackDetailsDialog(song = currentSong) { showTrackDetails = false }
     }
 
-    var showSetAs by remember { mutableStateOf(false) }
+    var showSetAs by remember { mutableStateOf(value = false) }
     if (showSetAs) {
-        SetAsDialog(
-            onDismiss = { showSetAs = false },
-            onSetAs = { type -> currentSong?.let { setSongAs(it, type) } },
-        )
+        SetAsDialog(onDismiss = { showSetAs = false }) { type ->
+            currentSong?.let { setSongAs(it, type) }
+        }
     }
 
     setAsError?.let { error ->
@@ -346,8 +360,8 @@ fun NowPlayingScreen(
         )
     }
 
-    var showAlbumDetails by remember { mutableStateOf(false) }
-    if (showAlbumDetails && albumInfo != null) {
+    var showAlbumDetails by remember { mutableStateOf(value = false) }
+    if ((showAlbumDetails) && (albumInfo != null)) {
         MediaGroupDetailsDialog(
             title = albumInfo.name,
             subtitle = albumInfo.artist,
@@ -364,8 +378,8 @@ fun NowPlayingScreen(
         )
     }
 
-    var showArtistDetails by remember { mutableStateOf(false) }
-    if (showArtistDetails && artistInfo != null) {
+    var showArtistDetails by remember { mutableStateOf(value = false) }
+    if ((showArtistDetails) && (artistInfo != null)) {
         MediaGroupDetailsDialog(
             title = artistInfo.name,
             subtitle = "${artistInfo.songs.size} canciones",
@@ -382,7 +396,7 @@ fun NowPlayingScreen(
         )
     }
 
-    var showEqualizer by remember { mutableStateOf(false) }
+    var showEqualizer by remember { mutableStateOf(value = false) }
     if (showEqualizer) {
         Dialog(
             onDismissRequest = { showEqualizer = false },
@@ -395,12 +409,12 @@ fun NowPlayingScreen(
                     .fillMaxHeight(0.85f),
                 shape = RoundedCornerShape(24.dp),
             ) {
-                EqualizerScreen(onBack = { showEqualizer = false })
+                EqualizerScreen { showEqualizer = false }
             }
         }
     }
 
-    var showSleepTimer by remember { mutableStateOf(false) }
+    var showSleepTimer by remember { mutableStateOf(value = false) }
     if (showSleepTimer) {
         SleepTimerDialog(player = controller) { showSleepTimer = false }
     }
@@ -412,7 +426,7 @@ fun NowPlayingScreen(
 
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -436,20 +450,20 @@ fun NowPlayingScreen(
                                             targetValue = 0f,
                                             animationSpec = spring(
                                                 dampingRatio = Spring.DampingRatioLowBouncy,
-                                                stiffness = Spring.StiffnessLow
-                                            )
+                                                stiffness = Spring.StiffnessLow,
+                                            ),
                                         )
                                     }
                                 }
-                            }
+                            },
                         )
-                    }
+                    },
             ) {
                 // Fondo difuminado
                 Crossfade(
                     targetState = backgroundImage,
                     animationSpec = tween(durationMillis = 400),
-                    label = "BgCrossfade"
+                    label = "BgCrossfade",
                 ) { art ->
                     if (art != null) {
                         Image(
@@ -460,16 +474,16 @@ fun NowPlayingScreen(
                                 .fillMaxSize()
                                 .let {
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) it.blur(60.dp) else it
-                                }
+                                },
                         )
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
                                     MaterialTheme.colorScheme.background.copy(
-                                        alpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.55f else 0.82f
-                                    )
-                                )
+                                        alpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.55f else 0.82f,
+                                    ),
+                                ),
                         )
                     }
                 }
@@ -491,7 +505,7 @@ fun NowPlayingScreen(
                                 .fillMaxSize()
                                 .padding(horizontal = 24.dp, vertical = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(32.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             // Columna Izquierda: Carátula / Letras
                             Box(
@@ -503,13 +517,13 @@ fun NowPlayingScreen(
                                     .pointerInput(Unit) {
                                         detectTapGestures { showLyrics = !showLyrics }
                                     },
-                                contentAlignment = Alignment.Center
+                                contentAlignment = Alignment.Center,
                             ) {
                                 if (!showLyrics) {
                                     Crossfade(
                                         targetState = ui.art,
                                         animationSpec = tween(durationMillis = 400),
-                                        label = "TabletArtCrossfade"
+                                        label = "TabletArtCrossfade",
                                     ) { art ->
                                         art?.let {
                                             Image(
@@ -525,13 +539,13 @@ fun NowPlayingScreen(
                                             .align(Alignment.BottomEnd)
                                             .padding(16.dp),
                                         shape = RoundedCornerShape(12.dp),
-                                        color = Color.Black.copy(alpha = 0.55f)
+                                        color = Color.Black.copy(alpha = 0.55f),
                                     ) {
                                         Text(
                                             "Toca para ver letra",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color.White,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                         )
                                     }
                                 } else {
@@ -550,18 +564,18 @@ fun NowPlayingScreen(
                                     .weight(1f)
                                     .fillMaxHeight(0.85f),
                                 verticalArrangement = Arrangement.SpaceBetween,
-                                horizontalAlignment = Alignment.Start
+                                horizontalAlignment = Alignment.Start,
                             ) {
                                 Column {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
                                             "Reproduciendo",
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = Color.White.copy(alpha = 0.9f)
+                                            color = Color.White.copy(alpha = 0.9f),
                                         )
                                         LiquidGlassSurface(
                                             modifier = Modifier.size(44.dp),
@@ -569,13 +583,13 @@ fun NowPlayingScreen(
                                             elevation = 6.dp,
                                             onClick = currentId?.let { id ->
                                                 { FavoritesManager.toggle(id) }
-                                            }
+                                            },
                                         ) {
                                             Icon(
                                                 imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
                                                 contentDescription = "Me gusta",
                                                 tint = if (isFavorite) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(22.dp)
+                                                modifier = Modifier.size(22.dp),
                                             )
                                         }
                                     }
@@ -583,20 +597,20 @@ fun NowPlayingScreen(
                                     Text(
                                         metadata?.title?.toString().orEmpty(),
                                         style = MaterialTheme.typography.headlineMedium,
-                                        maxLines = 2
+                                        maxLines = 2,
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
                                         metadata?.artist?.toString().orEmpty(),
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
+                                        maxLines = 1,
                                     )
                                     Text(
                                         metadata?.albumTitle?.toString().orEmpty(),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
+                                        maxLines = 1,
                                     )
                                 }
 
@@ -604,14 +618,14 @@ fun NowPlayingScreen(
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = dominantColor.copy(alpha = 0.2f),
-                                        border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f))
+                                        border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f)),
                                     ) {
                                         Text(
                                             text = "$audioSource · $outputDevice",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = dominantColor,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            maxLines = 1
+                                            maxLines = 1,
                                         )
                                     }
                                 }
@@ -630,12 +644,12 @@ fun NowPlayingScreen(
                                             isSeeking = false
                                         },
                                         valueRange = 0f..maxValue,
-                                        dominantColor = dominantColor
+                                        dominantColor = dominantColor,
                                     )
 
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
                                         Text(formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs), style = MaterialTheme.typography.labelMedium)
                                         Text(formatTime(ui.durationMs), style = MaterialTheme.typography.labelMedium)
@@ -673,7 +687,7 @@ fun NowPlayingScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             NowPlayingTopBar(
                                 dominantColor = dominantColor,
@@ -698,7 +712,7 @@ fun NowPlayingScreen(
                                     .fillMaxWidth()
                                     .weight(1f)
                                     .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center
+                                contentAlignment = Alignment.Center,
                             ) {
                                 val side = minOf(maxWidth, maxHeight)
                                 Box(
@@ -716,7 +730,7 @@ fun NowPlayingScreen(
                                                     change.consume()
                                                     scope.launch {
                                                         swipeOffsetX.snapTo(
-                                                            (swipeOffsetX.value + dragAmount).coerceIn(-350f, 350f)
+                                                            (swipeOffsetX.value + dragAmount).coerceIn(-350f, 350f),
                                                         )
                                                     }
                                                 },
@@ -732,8 +746,8 @@ fun NowPlayingScreen(
                                                             targetValue = 0f,
                                                             animationSpec = spring(
                                                                 dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                                stiffness = Spring.StiffnessLow
-                                                            )
+                                                                stiffness = Spring.StiffnessLow,
+                                                            ),
                                                         )
                                                     }
                                                 },
@@ -743,19 +757,19 @@ fun NowPlayingScreen(
                                                             targetValue = 0f,
                                                             animationSpec = spring(
                                                                 dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                                stiffness = Spring.StiffnessLow
-                                                            )
+                                                                stiffness = Spring.StiffnessLow,
+                                                            ),
                                                         )
                                                     }
-                                                }
+                                                },
                                             )
-                                        }
+                                        },
                                 ) {
                                     if (!showLyrics) {
                                         Crossfade(
                                             targetState = ui.art,
                                             animationSpec = tween(durationMillis = 400),
-                                            label = "MainArtCrossfade"
+                                            label = "MainArtCrossfade",
                                         ) { art ->
                                             art?.let {
                                                 Image(
@@ -771,13 +785,13 @@ fun NowPlayingScreen(
                                                 .align(Alignment.BottomEnd)
                                                 .padding(12.dp),
                                             shape = RoundedCornerShape(12.dp),
-                                            color = Color.Black.copy(alpha = 0.55f)
+                                            color = Color.Black.copy(alpha = 0.55f),
                                         ) {
                                             Text(
                                                 "Letra",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             )
                                         }
                                     } else {
@@ -795,21 +809,21 @@ fun NowPlayingScreen(
                                 metadata?.title?.toString().orEmpty(),
                                 style = MaterialTheme.typography.headlineSmall,
                                 maxLines = 1,
-                                textAlign = TextAlign.Center
+                                textAlign = TextAlign.Center,
                             )
                             Text(
                                 metadata?.artist?.toString().orEmpty(),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                textAlign = TextAlign.Center
+                                textAlign = TextAlign.Center,
                             )
                             Text(
                                 metadata?.albumTitle?.toString().orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                textAlign = TextAlign.Center
+                                textAlign = TextAlign.Center,
                             )
 
                             if (audioSource.isNotEmpty()) {
@@ -817,7 +831,7 @@ fun NowPlayingScreen(
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = dominantColor.copy(alpha = 0.2f),
-                                    border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f))
+                                    border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f)),
                                 ) {
                                     Text(
                                         text = audioSource,
@@ -825,7 +839,7 @@ fun NowPlayingScreen(
                                         color = dominantColor,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         maxLines = 1,
-                                        textAlign = TextAlign.Center
+                                        textAlign = TextAlign.Center,
                                     )
                                 }
                             }
@@ -837,8 +851,9 @@ fun NowPlayingScreen(
                                 onToggleFavorite = {
                                     currentId?.let { FavoritesManager.toggle(it) }
                                 },
-                                onAddToPlaylist = { showAddToPlaylist = true },
-                            )
+                            ) {
+                                showAddToPlaylist = true
+                            }
 
                             Spacer(Modifier.height(8.dp))
 
@@ -855,12 +870,12 @@ fun NowPlayingScreen(
                                     isSeeking = false
                                 },
                                 valueRange = 0f..maxValue,
-                                dominantColor = dominantColor
+                                dominantColor = dominantColor,
                             )
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs), style = MaterialTheme.typography.labelMedium)
                                 Text(formatTime(ui.durationMs), style = MaterialTheme.typography.labelMedium)
@@ -916,7 +931,7 @@ private fun LyricsView(
             .clip(RoundedCornerShape(16.dp))
             .background(surfaceColor)
             .padding(16.dp),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         when {
             isLoading -> {
@@ -926,19 +941,19 @@ private fun LyricsView(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(16.dp)
+                    modifier = Modifier.padding(16.dp),
                 ) {
                     Text(
                         "Sin letra sincronizada",
                         style = MaterialTheme.typography.titleMedium,
-                        color = onSurface
+                        color = onSurface,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "Coloca un archivo .lrc o asegúrate de que la canción tenga la letra incrustada.",
                         style = MaterialTheme.typography.bodySmall,
                         color = onSurfaceMuted,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
@@ -947,9 +962,9 @@ private fun LyricsView(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(vertical = 24.dp)
+                    contentPadding = PaddingValues(vertical = 24.dp),
                 ) {
-                    items(lyricsResult.lines) { (_, text) ->
+                    items(lyricsResult.lines) { [_, text] ->
                         Text(
                             text = text,
                             style = MaterialTheme.typography.bodyMedium,
@@ -962,14 +977,14 @@ private fun LyricsView(
             else -> {
                 val lines = lyricsResult.lines
                 val activeIndex = remember(lines, positionMs) {
-                    lines.indexOfLast { (timeMs, _) -> timeMs <= positionMs }.coerceAtLeast(0)
+                    lines.indexOfLast { [timeMs, _] -> timeMs <= positionMs }.coerceAtLeast(0)
                 }
                 val listState = rememberLazyListState()
 
                 LaunchedEffect(activeIndex) {
                     if (lines.isNotEmpty()) {
                         listState.animateScrollToItem(
-                            index = (activeIndex - 2).coerceAtLeast(0)
+                            index = (activeIndex - 2).coerceAtLeast(0),
                         )
                     }
                 }
@@ -979,11 +994,11 @@ private fun LyricsView(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(vertical = 60.dp)
+                    contentPadding = PaddingValues(vertical = 60.dp),
                 ) {
                     itemsIndexed(
                         lines,
-                        key = { index, (timeMs, _) -> index to timeMs },
+                        key = { index, [timeMs, _] -> index to timeMs },
                     ) { index, (timeMs, text) ->
                         val isActive = index == activeIndex
 
@@ -992,18 +1007,18 @@ private fun LyricsView(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (isActive) activeColor.copy(alpha = 0.18f) else Color.Transparent
+                                    if (isActive) activeColor.copy(alpha = 0.18f) else Color.Transparent,
                                 )
                                 .clickable { onSeekTo(timeMs) }
                                 .padding(vertical = 8.dp, horizontal = 12.dp),
-                            contentAlignment = Alignment.Center
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = text,
                                 style = if (isActive) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isActive) activeColor else onSurfaceMuted,
-                                textAlign = TextAlign.Center
+                                textAlign = TextAlign.Center,
                             )
                         }
 
@@ -1023,20 +1038,20 @@ fun NowPlayingScreenProposalPreview() {
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color(0xFF1E1E1E)),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     // Header
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = {}) {
                             Icon(PlayerIcons.Back, contentDescription = null, tint = Color.White)
@@ -1053,7 +1068,7 @@ fun NowPlayingScreenProposalPreview() {
                             .size(280.dp)
                             .clip(RoundedCornerShape(24.dp))
                             .background(Color(0xFF333333)),
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(PlayerIcons.Album, contentDescription = null, modifier = Modifier.size(100.dp), tint = Color(0xFFD4AF37))
                     }
@@ -1063,7 +1078,7 @@ fun NowPlayingScreenProposalPreview() {
                         modifier = Modifier.size(44.dp),
                         shape = CircleShape,
                         elevation = 6.dp,
-                        onClick = {}
+                        onClick = {},
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(PlayerIcons.Favorite, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(22.dp))
@@ -1081,13 +1096,13 @@ fun NowPlayingScreenProposalPreview() {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = Color(0xFFD4AF37).copy(alpha = 0.2f),
-                            border = BorderStroke(1.dp, Color(0xFFD4AF37).copy(alpha = 0.5f))
+                            border = BorderStroke(1.dp, Color(0xFFD4AF37).copy(alpha = 0.5f)),
                         ) {
                             Text(
                                 text = "FLAC Hi-Res · 96.0 kHz · 2 canales",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFD4AF37),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
                     }
@@ -1098,12 +1113,12 @@ fun NowPlayingScreenProposalPreview() {
                             progress = { 0.35f },
                             modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
                             color = Color(0xFFD4AF37),
-                            trackColor = Color.DarkGray
+                            trackColor = Color.DarkGray,
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text("1:15", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                             Text("3:51", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
@@ -1112,19 +1127,19 @@ fun NowPlayingScreenProposalPreview() {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             LiquidGlassSurface(
                                 modifier = Modifier.size(56.dp),
                                 shape = CircleShape,
                                 elevation = 8.dp,
-                                onClick = {}
+                                onClick = {},
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .background(Color(0xFFD4AF37).copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(PlayerIcons.SkipPrevious, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(26.dp))
                                 }
@@ -1136,13 +1151,13 @@ fun NowPlayingScreenProposalPreview() {
                                     .shadow(12.dp, CircleShape),
                                 shape = CircleShape,
                                 elevation = 12.dp,
-                                onClick = {}
+                                onClick = {},
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .background(Color(0xFFD4AF37).copy(alpha = 0.85f)),
-                                    contentAlignment = Alignment.Center
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(PlayerIcons.Play, contentDescription = null, tint = Color.Black, modifier = Modifier.size(34.dp))
                                 }
@@ -1152,13 +1167,13 @@ fun NowPlayingScreenProposalPreview() {
                                 modifier = Modifier.size(56.dp),
                                 shape = CircleShape,
                                 elevation = 8.dp,
-                                onClick = {}
+                                onClick = {},
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .background(Color(0xFFD4AF37).copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(PlayerIcons.SkipNext, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(26.dp))
                                 }
@@ -1168,11 +1183,11 @@ fun NowPlayingScreenProposalPreview() {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 LiquidGlassSurface(modifier = Modifier.size(48.dp), shape = CircleShape, elevation = 6.dp, onClick = {}) {
                                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

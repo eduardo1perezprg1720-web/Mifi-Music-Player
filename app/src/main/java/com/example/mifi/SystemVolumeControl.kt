@@ -71,7 +71,7 @@ internal fun SystemVolumeControl(
     }
     val volumeState = remember(audioManager) { SystemMediaVolumeState(audioManager) }
     var sliderFraction by remember(volumeState) { mutableFloatStateOf(volumeState.fraction) }
-    var isChangingVolume by remember(volumeState) { mutableStateOf(false) }
+    var isChangingVolume by remember(volumeState) { mutableStateOf(value = false) }
 
     DisposableEffect(context, volumeState) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {

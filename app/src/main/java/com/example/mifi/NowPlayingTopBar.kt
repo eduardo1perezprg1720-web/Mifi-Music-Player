@@ -42,8 +42,8 @@ internal fun NowPlayingTopBar(
     onSetAs: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
-    var showVolume by remember { mutableStateOf(false) }
-    var showMore by remember { mutableStateOf(false) }
+    var showVolume by remember { mutableStateOf(value = false) }
+    var showMore by remember { mutableStateOf(value = false) }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -63,8 +63,9 @@ internal fun NowPlayingTopBar(
                 TopActionButton(
                     icon = PlayerIcons.VolumeUp,
                     contentDescription = "Ajustar volumen",
-                    onClick = { showVolume = true },
-                )
+                ) {
+                    showVolume = true
+                }
                 DropdownMenu(
                     expanded = showVolume,
                     onDismissRequest = { showVolume = false },
@@ -89,8 +90,9 @@ internal fun NowPlayingTopBar(
                 TopActionButton(
                     icon = PlayerIcons.MoreVert,
                     contentDescription = "Más opciones",
-                    onClick = { showMore = true },
-                )
+                ) {
+                    showMore = true
+                }
                 DropdownMenu(
                     expanded = showMore,
                     onDismissRequest = { showMore = false },

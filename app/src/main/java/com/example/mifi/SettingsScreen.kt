@@ -44,7 +44,7 @@ fun SettingsScreen(onClose: () -> Unit) {
 
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
             BackgroundSurface {
@@ -56,7 +56,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 8.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 IconButton(onClick = onClose) {
                                     Icon(PlayerIcons.Back, contentDescription = "Volver")
@@ -84,7 +84,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     },
-                                    headlineContent = { Text("Tema") },
+                                    content = { Text("Tema") },
                                     supportingContent = { Text("Personaliza la apariencia visual de la aplicación") }
                                 )
                                 HorizontalDivider()
@@ -98,7 +98,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     },
-                                    headlineContent = { Text("Ecualizador") },
+                                    content = { Text("Ecualizador") },
                                     supportingContent = { Text("Ajusta el sonido y los efectos de audio") }
                                 )
                                 HorizontalDivider()
@@ -112,7 +112,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     },
-                                    headlineContent = { Text("Temporizador de apagado") },
+                                    content = { Text("Temporizador de apagado") },
                                     supportingContent = {
                                         val isTimerActive by SleepTimerManager.isActive.collectAsState()
                                         val remainingMs by SleepTimerManager.remainingMs.collectAsState()
@@ -136,7 +136,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     },
-                                    headlineContent = { Text("Transición de audio (Crossfade)") },
+                                    content = { Text("Transición de audio (Crossfade)") },
                                     supportingContent = {
                                         val durationSec by CrossfadeManager.durationSec.collectAsState()
                                         Text(if (durationSec == 0) "Desactivado" else "$durationSec segundos")
@@ -153,7 +153,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     },
-                                    headlineContent = { Text("Actualizaciones de software") },
+                                    content = { Text("Actualizaciones de software") },
                                     supportingContent = { Text("Comprueba versiones nuevas y detalles de mejoras") }
                                 )
                                 HorizontalDivider()
@@ -166,7 +166,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     },
-                                    headlineContent = { Text("Dispositivo de salida") },
+                                    content = { Text("Dispositivo de salida") },
                                     supportingContent = { Text(outputDevice) }
                                 )
                                 HorizontalDivider()
@@ -186,10 +186,10 @@ fun SettingsScreen(onClose: () -> Unit) {
                         }
                     }
                     SettingsDestination.Theme -> {
-                        ThemeScreen(onBack = { destination = SettingsDestination.Main })
+                        ThemeScreen { destination = SettingsDestination.Main }
                     }
                     SettingsDestination.Equalizer -> {
-                        EqualizerScreen(onBack = { destination = SettingsDestination.Main })
+                        EqualizerScreen { destination = SettingsDestination.Main }
                     }
                     SettingsDestination.Updates -> {
                         UpdateScreen(onBack = { destination = SettingsDestination.Main })
@@ -221,7 +221,7 @@ fun CrossfadeDialog(onDismiss: () -> Unit) {
                                 onDismiss()
                             }
                             .padding(vertical = 10.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
                             selected = sec == durationSec,
@@ -261,7 +261,7 @@ fun ThemeScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
                 Icon(PlayerIcons.Back, contentDescription = "Volver")
@@ -286,7 +286,7 @@ fun ThemeScreen(onBack: () -> Unit) {
                         .fillMaxWidth()
                         .clickable { ThemeManager.setMode(option) }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
                         selected = option == current,

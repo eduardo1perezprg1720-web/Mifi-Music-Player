@@ -96,7 +96,7 @@ fun ArtistList(
                         size = 48.dp,
                     )
                 },
-                headlineContent = { Text(artist.name, maxLines = 1) },
+                content = { Text(artist.name, maxLines = 1) },
                 supportingContent = {
                     Text("${artist.albumCount} álbumes · ${artist.songs.size} canciones", maxLines = 1)
                 },

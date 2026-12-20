@@ -291,7 +291,7 @@ fun DetailScreen(
             }
 
             itemsIndexed(sortedSongs, key = ::detailSongKey) { index, song ->
-                val (songId) = song
+                val songId = song.id
                 SongRow(
                     song = song,
                     isFavorite = songId in favorites,

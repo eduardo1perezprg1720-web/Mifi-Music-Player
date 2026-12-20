@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.mifi.ui.theme.MiFiTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen() {
     val context = LocalContext.current
@@ -53,7 +52,7 @@ fun LibraryScreen() {
     }
 
     if (updateDialogInfo != null) {
-        val (newVer, url) = updateDialogInfo!!
+        val [newVer, url] = requireNotNull(updateDialogInfo)
         AlertDialog(
             onDismissRequest = { updateDialogInfo = null },
             title = { Text("¡Nueva versión disponible! (v$newVer)") },
@@ -85,18 +84,17 @@ fun LibraryScreen() {
     if (showCreatePlaylist) {
         CreatePlaylistDialog(
             onDismiss = { showCreatePlaylist = false },
-            onCreate = { name ->
-                PlaylistManager.create(name)
-                showCreatePlaylist = false
-            },
-        )
+        ) { name ->
+            PlaylistManager.create(name)
+            showCreatePlaylist = false
+        }
     }
 
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(value = false) }
     val searchFocus = remember { FocusRequester() }
     var sortOption by remember { mutableStateOf(SongSortOption.TITLE_ASC) }
-    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(value = false) }
 
     BackHandler(enabled = searchOpen) {
         query = ""
@@ -111,7 +109,7 @@ fun LibraryScreen() {
     var activeArtistForImage by remember { mutableStateOf<String?>(null) }
     var activePlaylistForCover by remember { mutableStateOf<String?>(null) }
     val imagePickerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
+        ActivityResultContracts.GetContent(),
     ) { uri ->
         val artist = activeArtistForImage
         val playlist = activePlaylistForCover
@@ -144,7 +142,7 @@ fun LibraryScreen() {
 
     var pendingDeleteSongId by remember { mutableStateOf<Long?>(null) }
     val deleteLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult()
+        ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
         val deletedSongId = pendingDeleteSongId
         pendingDeleteSongId = null
@@ -152,7 +150,7 @@ fun LibraryScreen() {
             deletedSongId?.let { songId ->
                 val player = playbackState.controller
                 if ((player != null) && (player.mediaItemCount > 0)) {
-                    for (index in player.mediaItemCount - 1 downTo 0) {
+                    for (index in (player.mediaItemCount - 1) downTo 0) {
                         if (player.getMediaItemAt(index).mediaId == songId.toString()) {
                             player.removeMediaItem(index)
                         }
@@ -174,7 +172,7 @@ fun LibraryScreen() {
                 if (deletedRows > 0) {
                     val player = playbackState.controller
                     if ((player != null) && (player.mediaItemCount > 0)) {
-                        for (index in player.mediaItemCount - 1 downTo 0) {
+                        for (index in (player.mediaItemCount - 1) downTo 0) {
                             if (player.getMediaItemAt(index).mediaId == song.id.toString()) {
                                 player.removeMediaItem(index)
                             }
@@ -211,8 +209,9 @@ fun LibraryScreen() {
                 onPlaySongs = playbackState::playSongs,
                 onAddNext = playbackState::addNext,
                 onAddToEnd = playbackState::addToEnd,
-                onClose = { showPlayer = false },
-            )
+            ) {
+                showPlayer = false
+            }
         }
     }
     if (showSettings) {

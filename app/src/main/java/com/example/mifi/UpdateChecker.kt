@@ -80,7 +80,7 @@ object UpdateChecker {
                         }
                     }
 
-                    newerReleases.sortWith { (v1, _, _), (v2, _, _) -> compareVersions(v1, v2) }
+                    newerReleases.sortWith { left, right -> compareVersions(left.version, right.version) }
                     val nextRelease = newerReleases.lastOrNull()
 
                     if (nextRelease != null) {
@@ -114,9 +114,10 @@ object UpdateChecker {
         currentVersion: String,
         onNewVersionAvailable: (String, String) -> Unit,
     ) {
-        val (_, newVersion, downloadUrl, _, isUpdateAvailable) =
-            getUpdateDetails(context, currentVersion)
-        if ((isUpdateAvailable) && (newVersion != null) && (downloadUrl != null)) {
+        val updateInfo = getUpdateDetails(context, currentVersion)
+        val newVersion = updateInfo.newVersion
+        val downloadUrl = updateInfo.downloadUrl
+        if (updateInfo.isUpdateAvailable && newVersion != null && downloadUrl != null) {
             withContext(Dispatchers.Main) {
                 onNewVersionAvailable(newVersion, downloadUrl)
             }

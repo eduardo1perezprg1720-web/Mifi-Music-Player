@@ -21,9 +21,9 @@ object PlaylistImageManager {
         imagesDir = File(appContext.filesDir, "playlist_covers").apply { mkdirs() }
 
         val map = mutableMapOf<String, String>()
-        for ((k, v) in prefs?.all.orEmpty()) {
-            val path = (v as? String) ?: continue
-            map[k] = path
+        for (entry in prefs?.all.orEmpty()) {
+            val path = entry.value as? String ?: continue
+            map[entry.key] = path
         }
         customImages.value = map
     }

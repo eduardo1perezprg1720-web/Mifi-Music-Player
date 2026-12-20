@@ -8,6 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -77,6 +79,15 @@ fun EqualizerScreen(onBack: () -> Unit) {
             } else {
                 Spacer(Modifier.height(8.dp))
                 bands.forEach { (index, freqHz, levelMb) ->
+                    val sliderState = remember(index, minMb, maxMb) {
+                        SliderState(
+                            value = levelMb.toFloat(),
+                            trackRange = minMb.toFloat()..maxMb.toFloat(),
+                        )
+                    }
+                    SideEffect {
+                        sliderState.value = levelMb.toFloat()
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -91,11 +102,11 @@ fun EqualizerScreen(onBack: () -> Unit) {
                         )
                     }
                     Slider(
-                        value = levelMb.toFloat(),
+                        state = sliderState,
                         onValueChange = {
+                            sliderState.value = it
                             EqualizerManager.setBandLevel(index, it.roundToInt())
                         },
-                        valueRange = minMb.toFloat()..maxMb.toFloat(),
                         enabled = enabled,
                     )
                 }

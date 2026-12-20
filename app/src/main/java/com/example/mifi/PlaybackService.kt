@@ -214,7 +214,7 @@ class PlaybackService : MediaLibraryService() {
                     val duration = player.duration
                     val position = player.currentPosition
                     val songId = currentPlayingSongId
-                    if (songId != null && !hasRecordedCurrentSong && duration > 0) {
+                    if ((songId != null) && (!hasRecordedCurrentSong) && (duration > 0)) {
                         if (position >= duration * 0.8) {
                             hasRecordedCurrentSong = true
                             ListeningHistoryManager.recordPlay(songId)
@@ -377,7 +377,7 @@ class PlaybackService : MediaLibraryService() {
             try {
                 val songsById = MusicRepository(applicationContext)
                     .loadSongs()
-                    .associateBy { it.id }
+                    .associateBy(Song::id)
 
                 if (player.mediaItemCount == 0) {
                     val restoredQueue = resolvePlaybackQueue(
