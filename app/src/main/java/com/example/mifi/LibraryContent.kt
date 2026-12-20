@@ -39,10 +39,10 @@ private sealed class LibraryDestination {
 }
 
 private fun List<Song>.matching(q: String): List<Song> =
-    if (q.isEmpty()) this else filter { song ->
-        song.title.contains(q, ignoreCase = true) ||
-            song.artist.contains(q, ignoreCase = true) ||
-            song.album.contains(q, ignoreCase = true)
+    if (q.isEmpty()) this else filter {
+        it.title.contains(q, ignoreCase = true) ||
+            it.artist.contains(q, ignoreCase = true) ||
+            it.album.contains(q, ignoreCase = true)
     }
 
 @Composable
@@ -137,7 +137,7 @@ fun LibraryContent(
         }
         is LibraryDestination.PlaylistDetail -> {
             val playlistSongs = remember(dest.playlist, songs) {
-                dest.playlist.songIds.mapNotNull { id -> songs.firstOrNull { (songId) -> songId == id } }
+                dest.playlist.songIds.mapNotNull { id -> songs.firstOrNull { song -> song.id == id } }
             }
             val firstSongId = playlistSongs.firstOrNull()?.id
             val customImages by PlaylistImageManager.customImages.collectAsState()
@@ -263,8 +263,7 @@ fun LibraryContent(
                     onAddNext = onAddNext,
                     onAddToEnd = onAddToEnd,
                     onDelete = onDelete,
-                    onOpenStats = { destination = LibraryDestination.ListeningStats },
-                )
+                ) { destination = LibraryDestination.ListeningStats }
             }
         }
     }

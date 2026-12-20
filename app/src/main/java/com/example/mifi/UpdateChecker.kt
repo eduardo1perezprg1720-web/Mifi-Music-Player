@@ -117,7 +117,7 @@ object UpdateChecker {
         val updateInfo = getUpdateDetails(context, currentVersion)
         val newVersion = updateInfo.newVersion
         val downloadUrl = updateInfo.downloadUrl
-        if (updateInfo.isUpdateAvailable && newVersion != null && downloadUrl != null) {
+        if (updateInfo.isUpdateAvailable && (newVersion != null) && (downloadUrl != null)) {
             withContext(Dispatchers.Main) {
                 onNewVersionAvailable(newVersion, downloadUrl)
             }

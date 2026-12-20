@@ -42,8 +42,8 @@ fun AlphabetIndexBar(
                         val index = ((offset.y / totalHeight) * alphabet.size).toInt().coerceIn(0, alphabet.size - 1)
                         val letter = alphabet[index]
                         activeLetter = letter
-                        val targetIndex = songs.indexOfFirst { song ->
-                            val firstChar = song.title.trim().uppercase().firstOrNull() ?: '#'
+                        val targetIndex = songs.indexOfFirst {
+                            val firstChar = it.title.trim().uppercase().firstOrNull() ?: '#'
                             if (letter == '#') !firstChar.isLetter() else firstChar == letter
                         }
                         if (targetIndex != -1) {
@@ -57,8 +57,8 @@ fun AlphabetIndexBar(
                         val index = ((change.position.y / totalHeight) * alphabet.size).toInt().coerceIn(0, alphabet.size - 1)
                         val letter = alphabet[index]
                         activeLetter = letter
-                        val targetIndex = songs.indexOfFirst { song ->
-                            val firstChar = song.title.trim().uppercase().firstOrNull() ?: '#'
+                        val targetIndex = songs.indexOfFirst {
+                            val firstChar = it.title.trim().uppercase().firstOrNull() ?: '#'
                             if (letter == '#') !firstChar.isLetter() else firstChar == letter
                         }
                         if (targetIndex != -1) {

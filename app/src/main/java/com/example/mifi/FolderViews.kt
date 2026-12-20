@@ -39,10 +39,10 @@ fun FolderArtThumbnail(
     LaunchedEffect(sampleSongs) {
         if (!isInspection) {
             bitmaps = withContext(Dispatchers.IO) {
-                sampleSongs.mapNotNull { song ->
+                sampleSongs.mapNotNull {
                     runCatching {
                         val uri = ContentUris.withAppendedId(
-                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id,
+                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, it.id,
                         )
                         context.contentResolver.loadThumbnail(uri, Size(128, 128), null)
                             .asImageBitmap()

@@ -64,7 +64,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                 Text(
                                     "Ajustes",
                                     style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                             HorizontalDivider()
@@ -73,7 +73,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(vertical = 8.dp)
+                                    .padding(vertical = 8.dp),
                             ) {
                                 ListItem(
                                     modifier = Modifier.clickable { destination = SettingsDestination.Theme },
@@ -81,11 +81,11 @@ fun SettingsScreen(onClose: () -> Unit) {
                                         Icon(
                                             PlayerIcons.Theme,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     },
                                     content = { Text("Tema") },
-                                    supportingContent = { Text("Personaliza la apariencia visual de la aplicación") }
+                                    supportingContent = { Text("Personaliza la apariencia visual de la aplicación") },
                                 )
                                 HorizontalDivider()
 
@@ -95,11 +95,11 @@ fun SettingsScreen(onClose: () -> Unit) {
                                         Icon(
                                             PlayerIcons.Equalizer,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     },
                                     content = { Text("Ecualizador") },
-                                    supportingContent = { Text("Ajusta el sonido y los efectos de audio") }
+                                    supportingContent = { Text("Ajusta el sonido y los efectos de audio") },
                                 )
                                 HorizontalDivider()
 
@@ -109,7 +109,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                         Icon(
                                             PlayerIcons.Timer,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     },
                                     content = { Text("Temporizador de apagado") },
@@ -123,7 +123,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                             else -> "Desactivado"
                                         }
                                         Text(text)
-                                    }
+                                    },
                                 )
                                 HorizontalDivider()
 
@@ -133,14 +133,14 @@ fun SettingsScreen(onClose: () -> Unit) {
                                         Icon(
                                             PlayerIcons.Shuffle,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     },
                                     content = { Text("Transición de audio (Crossfade)") },
                                     supportingContent = {
                                         val durationSec by CrossfadeManager.durationSec.collectAsState()
                                         Text(if (durationSec == 0) "Desactivado" else "$durationSec segundos")
-                                    }
+                                    },
                                 )
                                 HorizontalDivider()
 
@@ -150,11 +150,11 @@ fun SettingsScreen(onClose: () -> Unit) {
                                         Icon(
                                             PlayerIcons.Refresh,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     },
                                     content = { Text("Actualizaciones de software") },
-                                    supportingContent = { Text("Comprueba versiones nuevas y detalles de mejoras") }
+                                    supportingContent = { Text("Comprueba versiones nuevas y detalles de mejoras") },
                                 )
                                 HorizontalDivider()
 
@@ -163,11 +163,11 @@ fun SettingsScreen(onClose: () -> Unit) {
                                         Icon(
                                             PlayerIcons.Queue,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     },
                                     content = { Text("Dispositivo de salida") },
-                                    supportingContent = { Text(outputDevice) }
+                                    supportingContent = { Text(outputDevice) },
                                 )
                                 HorizontalDivider()
 
@@ -180,7 +180,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(16.dp),
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         }
@@ -192,7 +192,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                         EqualizerScreen { destination = SettingsDestination.Main }
                     }
                     SettingsDestination.Updates -> {
-                        UpdateScreen(onBack = { destination = SettingsDestination.Main })
+                        UpdateScreen { destination = SettingsDestination.Main }
                     }
                 }
             }
@@ -228,7 +228,7 @@ fun CrossfadeDialog(onDismiss: () -> Unit) {
                             onClick = {
                                 CrossfadeManager.setDuration(sec)
                                 onDismiss()
-                            }
+                            },
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(if (sec == 0) "Desactivado (Sin fundido)" else "$sec segundos")
@@ -238,7 +238,7 @@ fun CrossfadeDialog(onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Cerrar") }
-        }
+        },
     )
 }
 
@@ -269,7 +269,7 @@ fun ThemeScreen(onBack: () -> Unit) {
             Text(
                 "Tema y Apariencia",
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
         }
         HorizontalDivider()
@@ -278,7 +278,7 @@ fun ThemeScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 8.dp)
+                .padding(vertical = 8.dp),
         ) {
             options.forEach { option ->
                 Row(
@@ -290,13 +290,13 @@ fun ThemeScreen(onBack: () -> Unit) {
                 ) {
                     RadioButton(
                         selected = option == current,
-                        onClick = { ThemeManager.setMode(option) }
+                        onClick = { ThemeManager.setMode(option) },
                     )
                     Spacer(Modifier.width(16.dp))
                     Text(
                         option.label,
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
