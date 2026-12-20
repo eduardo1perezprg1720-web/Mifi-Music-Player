@@ -5,14 +5,18 @@ plugins {
 
 android {
     namespace = "com.example.mifi"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.example.mifi"
         minSdk = 29
         targetSdk = 37
-        versionCode = 51
-        versionName = "3.0.0"
+        versionCode = 52
+        versionName = "3.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

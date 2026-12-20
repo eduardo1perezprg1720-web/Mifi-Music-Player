@@ -332,6 +332,7 @@ fun SongRow(
     onToggleFavorite: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToEnd: () -> Unit,
+    onSongUpdated: () -> Unit = {},
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(value = false) }
@@ -346,7 +347,7 @@ fun SongRow(
         TagEditorDialog(
             song = song,
             onDismiss = { showTagEditor = false },
-            onSongUpdated = { onDelete() },
+            onSongUpdated = onSongUpdated,
         )
     }
 

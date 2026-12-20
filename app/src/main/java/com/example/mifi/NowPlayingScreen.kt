@@ -1,6 +1,14 @@
 package com.example.mifi
 
+import android.content.ClipData
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -22,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.Icon
@@ -31,6 +40,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,13 +55,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -64,8 +75,13 @@ fun WaveformSlider(
     valueRange: ClosedFloatingPointRange<Float>,
     dominantColor: Color,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    sliderContentDescription: String? = null,
 ) {
     val maxValue = valueRange.endInclusive.coerceAtLeast(1f)
+    val sliderSemantics = sliderContentDescription?.let { description ->
+        Modifier.semantics { contentDescription = description }
+    } ?: Modifier
     val currentValue = value.coerceIn(0f, maxValue)
 
     Box(
@@ -94,7 +110,7 @@ fun WaveformSlider(
                 cap = androidx.compose.ui.graphics.StrokeCap.Round,
             )
 
-            // 2. Pista activa con el color dominante de la carátula
+            // 2. Pista activa en color de acento
             if (activeWidth > 0f) {
                 drawLine(
                     color = dominantColor,
@@ -105,7 +121,7 @@ fun WaveformSlider(
                 )
             }
 
-            // 3. Indicador de reproducción (Thumb con halo radiante y anillo blanco)
+            // 3. Indicador del valor actual con halo y anillo blanco
             val thumbRadius = 9.dp.toPx()
 
             drawCircle(
@@ -140,18 +156,29 @@ fun WaveformSlider(
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
             valueRange = valueRange,
+            enabled = enabled,
             colors = SliderDefaults.colors(
                 thumbColor = Color.Transparent,
                 activeTrackColor = Color.Transparent,
                 inactiveTrackColor = Color.Transparent
             ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().then(sliderSemantics)
         )
     }
 }
 
 @Composable
-fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
+fun NowPlayingScreen(
+    controller: MediaController,
+    librarySongs: List<Song>,
+    onDeleteSong: (Song) -> Unit,
+    onSongUpdated: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onPlaySongs: (List<Song>, Int) -> Unit,
+    onAddNext: (Song) -> Unit,
+    onAddToEnd: (Song) -> Unit,
+    onClose: () -> Unit,
+) {
     val ui = rememberPlayerUiState(controller)
     var isSeeking by remember { mutableStateOf(value = false) }
     var seekValue by remember { mutableFloatStateOf(0f) }
@@ -163,11 +190,87 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
     val metadata = ui.mediaItem?.mediaMetadata
     val currentId = ui.mediaItem?.mediaId?.toLongOrNull()
     val isFavorite = (currentId != null) && (currentId in favorites)
+    val currentSong = remember(librarySongs, currentId) {
+        librarySongs.firstOrNull { it.id == currentId }
+    }
+    val albumInfo = remember(librarySongs, currentSong?.id) {
+        currentSong?.let { song ->
+            librarySongs.toAlbums().firstOrNull { album -> album.songs.any { it.id == song.id } }
+        }
+    }
+    val artistInfo = remember(librarySongs, currentSong?.id) {
+        currentSong?.let { song ->
+            librarySongs.toArtists().firstOrNull { artist -> artist.songs.any { it.id == song.id } }
+        }
+    }
 
     val audioSource by PlaybackInfo.source.collectAsState()
     val outputDevice by PlaybackInfo.outputDevice.collectAsState()
 
     val context = LocalContext.current
+
+    val cyclePlaybackMode = {
+        val nextMode = nextPlaybackMode(
+            PlaybackModeState(
+                isShuffleEnabled = controller.shuffleModeEnabled,
+                repeatMode = controller.repeatMode,
+            ),
+        )
+        controller.shuffleModeEnabled = nextMode.isShuffleEnabled
+        controller.repeatMode = nextMode.repeatMode
+    }
+
+    var pendingSetAs by remember { mutableStateOf<Pair<Uri, Int>?>(null) }
+    var setAsError by remember { mutableStateOf<String?>(null) }
+
+    fun applySetAs(uri: Uri, type: Int) {
+        try {
+            RingtoneManager.setActualDefaultRingtoneUri(context, type, uri)
+            Toast.makeText(context, "Se actualizó el sonido predeterminado.", Toast.LENGTH_SHORT).show()
+        } catch (e: SecurityException) {
+            setAsError = e.localizedMessage ?: "No se pudo definir el sonido predeterminado."
+        }
+    }
+
+    val writeSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        val request = pendingSetAs
+        pendingSetAs = null
+        if (request != null) {
+            if (Settings.System.canWrite(context)) {
+                applySetAs(request.first, request.second)
+            } else {
+                setAsError = "Se necesita permiso de escritura en Ajustes del sistema."
+            }
+        }
+    }
+
+    fun setSongAs(song: Song, type: Int) {
+        if (Settings.System.canWrite(context)) {
+            applySetAs(song.uri, type)
+        } else {
+            pendingSetAs = song.uri to type
+            writeSettingsLauncher.launch(
+                Intent(
+                    Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null),
+                ),
+            )
+        }
+    }
+
+    fun shareSong(song: Song) {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = song.mimeType?.takeIf { it.contains('/') } ?: "audio/*"
+            putExtra(Intent.EXTRA_STREAM, song.uri)
+            putExtra(Intent.EXTRA_SUBJECT, song.title)
+            clipData = ClipData.newRawUri(song.title, song.uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(sendIntent, "Compartir canción"))
+    }
+
     var showLyrics by remember { mutableStateOf(value = false) }
     var lyricsResult by remember { mutableStateOf<LyricsResult?>(null) }
     var isLoadingLyrics by remember { mutableStateOf(value = false) }
@@ -188,30 +291,118 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
         AddToPlaylistDialog(songId = currentId) { showAddToPlaylist = false }
     }
 
-    val isShuffleActive = ui.shuffle
-    val repeatMode = ui.repeatMode
-    val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
-
-    val playbackModeIcon = when {
-        isShuffleActive -> PlayerIcons.Shuffle
-        repeatMode == Player.REPEAT_MODE_ONE -> PlayerIcons.RepeatOne
-        else -> PlayerIcons.Repeat
+    var showTagEditor by remember { mutableStateOf(value = false) }
+    if ((showTagEditor) && (currentSong != null)) {
+        TagEditorDialog(
+            song = currentSong,
+            onDismiss = { showTagEditor = false },
+            onSongUpdated = onSongUpdated,
+        )
     }
-    val isPlaybackModeActive = isShuffleActive || isRepeatActive
-    val playbackModeTint = if (isPlaybackModeActive) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant
 
-    val togglePlaybackMode = {
-        if (isShuffleActive) {
-            controller.shuffleModeEnabled = false
-            controller.repeatMode = Player.REPEAT_MODE_ALL
-        } else if (repeatMode == Player.REPEAT_MODE_ALL) {
-            controller.repeatMode = Player.REPEAT_MODE_ONE
-        } else if (repeatMode == Player.REPEAT_MODE_ONE) {
-            controller.repeatMode = Player.REPEAT_MODE_OFF
-        } else {
-            controller.shuffleModeEnabled = true
-            controller.repeatMode = Player.REPEAT_MODE_OFF
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    if (showDeleteConfirmation && currentSong != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Eliminar canción") },
+            text = { Text("¿Eliminar “${currentSong.title}” de tu teléfono?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDeleteSong(currentSong)
+                    },
+                ) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancelar") }
+            },
+        )
+    }
+
+    var showTrackDetails by remember { mutableStateOf(false) }
+    if (showTrackDetails && currentSong != null) {
+        TrackDetailsDialog(song = currentSong) { showTrackDetails = false }
+    }
+
+    var showSetAs by remember { mutableStateOf(false) }
+    if (showSetAs) {
+        SetAsDialog(
+            onDismiss = { showSetAs = false },
+            onSetAs = { type -> currentSong?.let { setSongAs(it, type) } },
+        )
+    }
+
+    setAsError?.let { error ->
+        AlertDialog(
+            onDismissRequest = { setAsError = null },
+            title = { Text("No se pudo definir el sonido") },
+            text = { Text(error) },
+            confirmButton = {
+                TextButton(onClick = { setAsError = null }) { Text("Aceptar") }
+            },
+        )
+    }
+
+    var showAlbumDetails by remember { mutableStateOf(false) }
+    if (showAlbumDetails && albumInfo != null) {
+        MediaGroupDetailsDialog(
+            title = albumInfo.name,
+            subtitle = albumInfo.artist,
+            representativeSongId = albumInfo.representativeSongId,
+            artistNameForAvatar = null,
+            songs = albumInfo.songs,
+            favorites = favorites,
+            currentPlayingId = currentId,
+            onDismiss = { showAlbumDetails = false },
+            onPlaySongs = onPlaySongs,
+            onAddNext = onAddNext,
+            onAddToEnd = onAddToEnd,
+            onDelete = onDeleteSong,
+        )
+    }
+
+    var showArtistDetails by remember { mutableStateOf(false) }
+    if (showArtistDetails && artistInfo != null) {
+        MediaGroupDetailsDialog(
+            title = artistInfo.name,
+            subtitle = "${artistInfo.songs.size} canciones",
+            representativeSongId = artistInfo.representativeSongId,
+            artistNameForAvatar = artistInfo.name,
+            songs = artistInfo.songs,
+            favorites = favorites,
+            currentPlayingId = currentId,
+            onDismiss = { showArtistDetails = false },
+            onPlaySongs = onPlaySongs,
+            onAddNext = onAddNext,
+            onAddToEnd = onAddToEnd,
+            onDelete = onDeleteSong,
+        )
+    }
+
+    var showEqualizer by remember { mutableStateOf(false) }
+    if (showEqualizer) {
+        Dialog(
+            onDismissRequest = { showEqualizer = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 560.dp)
+                    .fillMaxHeight(0.85f),
+                shape = RoundedCornerShape(24.dp),
+            ) {
+                EqualizerScreen(onBack = { showEqualizer = false })
+            }
         }
+    }
+
+    var showSleepTimer by remember { mutableStateOf(false) }
+    if (showSleepTimer) {
+        SleepTimerDialog(player = controller) { showSleepTimer = false }
     }
 
     val offsetY = remember { Animatable(0f) }
@@ -450,121 +641,27 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                         Text(formatTime(ui.durationMs), style = MaterialTheme.typography.labelMedium)
                                     }
 
-                                    Spacer(Modifier.height(20.dp))
+                                    Spacer(Modifier.height(12.dp))
 
-                                    val isShuffleActive = ui.shuffle
-                                    val repeatMode = ui.repeatMode
-                                    val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
-
-                                    val playbackModeIcon = when {
-                                        isShuffleActive -> PlayerIcons.Shuffle
-                                        repeatMode == Player.REPEAT_MODE_ONE -> PlayerIcons.RepeatOne
-                                        else -> PlayerIcons.Repeat
-                                    }
-                                    val isPlaybackModeActive = isShuffleActive || isRepeatActive
-                                    val playbackModeTint = if (isPlaybackModeActive) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant
-
-                                    val togglePlaybackMode = {
-                                        if (isShuffleActive) {
-                                            controller.shuffleModeEnabled = false
-                                            controller.repeatMode = Player.REPEAT_MODE_ALL
-                                        } else if (repeatMode == Player.REPEAT_MODE_ALL) {
-                                            controller.repeatMode = Player.REPEAT_MODE_ONE
-                                        } else if (repeatMode == Player.REPEAT_MODE_ONE) {
-                                            controller.repeatMode = Player.REPEAT_MODE_OFF
-                                        } else {
-                                            controller.shuffleModeEnabled = true
-                                            controller.repeatMode = Player.REPEAT_MODE_OFF
-                                        }
-                                    }
-
-                                    Row(
+                                    SystemVolumeControl(
+                                        dominantColor = dominantColor,
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        LiquidGlassSurface(
-                                            modifier = Modifier.size(52.dp),
-                                            shape = CircleShape,
-                                            elevation = 6.dp,
-                                            onClick = togglePlaybackMode
-                                        ) {
-                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                Icon(playbackModeIcon, contentDescription = "Modo reproducción", tint = playbackModeTint, modifier = Modifier.size(24.dp))
-                                            }
-                                        }
+                                    )
 
-                                        LiquidGlassSurface(
-                                            modifier = Modifier.size(60.dp),
-                                            shape = CircleShape,
-                                            elevation = 8.dp,
-                                            onClick = { controller.seekToPrevious() }
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(dominantColor.copy(alpha = 0.15f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(PlayerIcons.SkipPrevious, contentDescription = null, tint = dominantColor, modifier = Modifier.size(28.dp))
-                                            }
-                                        }
+                                    Spacer(Modifier.height(12.dp))
 
-                                        LiquidGlassSurface(
-                                            modifier = Modifier
-                                                .size(76.dp)
-                                                .shadow(12.dp, CircleShape),
-                                            shape = CircleShape,
-                                            elevation = 12.dp,
-                                            onClick = { if (ui.isPlaying) controller.pause() else controller.play() }
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(dominantColor.copy(alpha = 0.85f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (ui.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                                                    contentDescription = null,
-                                                    tint = if (dominantColor.luminance() > 0.5f) Color.Black else Color.White,
-                                                    modifier = Modifier.size(38.dp)
-                                                )
-                                            }
-                                        }
-
-                                        LiquidGlassSurface(
-                                            modifier = Modifier.size(60.dp),
-                                            shape = CircleShape,
-                                            elevation = 8.dp,
-                                            onClick = { controller.seekToNext() }
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(dominantColor.copy(alpha = 0.15f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(PlayerIcons.SkipNext, contentDescription = null, tint = dominantColor, modifier = Modifier.size(28.dp))
-                                            }
-                                        }
-
-                                        LiquidGlassSurface(
-                                            modifier = Modifier.size(52.dp),
-                                            shape = CircleShape,
-                                            elevation = 6.dp,
-                                            onClick = { showAddToPlaylist = true }
-                                        ) {
-                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = PlayerIcons.Add,
-                                                    contentDescription = "Añadir a playlist",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                        }
-                                    }
+                                    NowPlayingPlaybackControls(
+                                        isLandscape = true,
+                                        isPlaying = ui.isPlaying,
+                                        isShuffleActive = ui.shuffle,
+                                        repeatMode = ui.repeatMode,
+                                        dominantColor = dominantColor,
+                                        onCyclePlaybackMode = cyclePlaybackMode,
+                                        onPrevious = { controller.seekToPrevious() },
+                                        onPlayPause = { if (ui.isPlaying) controller.pause() else controller.play() },
+                                        onNext = { controller.seekToNext() },
+                                        onAddToPlaylist = { showAddToPlaylist = true },
+                                    )
                                 }
                             }
                         }
@@ -578,33 +675,23 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                 .padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(36.dp)
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Color.White.copy(alpha = 0.5f))
-                                )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    "Reproduciendo",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White.copy(alpha = 0.9f)
-                                )
-                            }
+                            NowPlayingTopBar(
+                                dominantColor = dominantColor,
+                                onClose = onClose,
+                                onOpenEqualizer = { showEqualizer = true },
+                                onOpenSleepTimer = { showSleepTimer = true },
+                                trackActionsEnabled = currentSong != null,
+                                albumActionEnabled = albumInfo != null,
+                                artistActionEnabled = artistInfo != null,
+                                onEditTrack = { showTagEditor = true },
+                                onDeleteTrack = { showDeleteConfirmation = true },
+                                onShareTrack = { currentSong?.let(::shareSong) },
+                                onShowTrackDetails = { showTrackDetails = true },
+                                onShowAlbum = { showAlbumDetails = true },
+                                onShowArtist = { showArtistDetails = true },
+                                onSetAs = { showSetAs = true },
+                                onOpenSettings = onOpenSettings,
+                            )
 
                             BoxWithConstraints(
                                 modifier = Modifier
@@ -704,23 +791,6 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                 }
                             }
 
-                            LiquidGlassSurface(
-                                modifier = Modifier.size(44.dp),
-                                shape = CircleShape,
-                                elevation = 6.dp,
-                                onClick = { currentId?.let { FavoritesManager.toggle(it) } }
-                            ) {
-                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
-                                        contentDescription = "Me gusta",
-                                        tint = if (isFavorite) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(4.dp))
-
                             Text(
                                 metadata?.title?.toString().orEmpty(),
                                 style = MaterialTheme.typography.headlineSmall,
@@ -760,6 +830,16 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                 }
                             }
 
+                            NowPlayingUtilityActions(
+                                isFavorite = isFavorite,
+                                dominantColor = dominantColor,
+                                onShowQueue = { showQueue = true },
+                                onToggleFavorite = {
+                                    currentId?.let { FavoritesManager.toggle(it) }
+                                },
+                                onAddToPlaylist = { showAddToPlaylist = true },
+                            )
+
                             Spacer(Modifier.height(8.dp))
 
                             val maxValue = ui.durationMs.coerceAtLeast(1L).toFloat()
@@ -786,132 +866,20 @@ fun NowPlayingScreen(controller: MediaController, onClose: () -> Unit) {
                                 Text(formatTime(ui.durationMs), style = MaterialTheme.typography.labelMedium)
                             }
 
-                            Row(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                LiquidGlassSurface(
-                                    modifier = Modifier.size(56.dp),
-                                    shape = CircleShape,
-                                    elevation = 8.dp,
-                                    onClick = { controller.seekToPrevious() }
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(dominantColor.copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            PlayerIcons.SkipPrevious,
-                                            contentDescription = null,
-                                            tint = dominantColor,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    }
-                                }
-
-                                LiquidGlassSurface(
-                                    modifier = Modifier
-                                        .size(72.dp)
-                                        .shadow(12.dp, CircleShape),
-                                    shape = CircleShape,
-                                    elevation = 12.dp,
-                                    onClick = { if (ui.isPlaying) controller.pause() else controller.play() }
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(dominantColor.copy(alpha = 0.85f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = if (ui.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                                            contentDescription = null,
-                                            tint = if (dominantColor.luminance() > 0.5f) Color.Black else Color.White,
-                                            modifier = Modifier.size(34.dp)
-                                        )
-                                    }
-                                }
-
-                                LiquidGlassSurface(
-                                    modifier = Modifier.size(56.dp),
-                                    shape = CircleShape,
-                                    elevation = 8.dp,
-                                    onClick = { controller.seekToNext() }
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(dominantColor.copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            PlayerIcons.SkipNext,
-                                            contentDescription = null,
-                                            tint = dominantColor,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val inactive = MaterialTheme.colorScheme.onSurfaceVariant
-
-                                LiquidGlassSurface(
-                                    modifier = Modifier.size(48.dp),
-                                    shape = CircleShape,
-                                    elevation = 6.dp,
-                                    onClick = togglePlaybackMode
-                                ) {
-                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            playbackModeIcon,
-                                            contentDescription = "Modo de reproducción",
-                                            tint = playbackModeTint,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-
-                                LiquidGlassSurface(
-                                    modifier = Modifier.size(48.dp),
-                                    shape = CircleShape,
-                                    elevation = 6.dp,
-                                    onClick = { showAddToPlaylist = true }
-                                ) {
-                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            PlayerIcons.Add,
-                                            contentDescription = "Añadir a playlist",
-                                            tint = inactive,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-
-                                LiquidGlassSurface(
-                                    modifier = Modifier.size(48.dp),
-                                    shape = CircleShape,
-                                    elevation = 6.dp,
-                                    onClick = { showQueue = true }
-                                ) {
-                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            PlayerIcons.Queue,
-                                            contentDescription = "Cola",
-                                            tint = inactive,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            }
+                            NowPlayingPlaybackControls(
+                                isLandscape = false,
+                                isPlaying = ui.isPlaying,
+                                isShuffleActive = ui.shuffle,
+                                repeatMode = ui.repeatMode,
+                                dominantColor = dominantColor,
+                                onCyclePlaybackMode = cyclePlaybackMode,
+                                onPrevious = { controller.seekToPrevious() },
+                                onPlayPause = { if (ui.isPlaying) controller.pause() else controller.play() },
+                                onNext = { controller.seekToNext() },
+                                onAddToPlaylist = { showAddToPlaylist = true },
+                                onToggleLyrics = { showLyrics = !showLyrics },
+                                isLyricsVisible = showLyrics,
+                            )
                         }
                     }
                 }

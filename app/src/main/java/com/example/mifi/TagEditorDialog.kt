@@ -25,14 +25,32 @@ fun TagEditorDialog(
     var title by remember { mutableStateOf(song.title) }
     var artist by remember { mutableStateOf(song.artist) }
     var album by remember { mutableStateOf(song.album) }
+    var pendingValues by remember { mutableStateOf<ContentValues?>(null) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+
+    fun persistTags(values: ContentValues) {
+        try {
+            val updatedRows = context.contentResolver.update(song.uri, values, null, null)
+            if (updatedRows > 0) {
+                onSongUpdated()
+                onDismiss()
+            } else {
+                saveError = "No se pudo actualizar la información de la canción."
+            }
+        } catch (e: SecurityException) {
+            saveError = e.localizedMessage ?: "No se pudo guardar la información de la canción."
+        }
+    }
 
     val writeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            onSongUpdated()
-            onDismiss()
+            pendingValues?.let(::persistTags)
+        } else {
+            saveError = "No se autorizó la edición de la canción."
         }
+        pendingValues = null
     }
 
     fun saveTags() {
@@ -43,19 +61,25 @@ fun TagEditorDialog(
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            pendingValues = values
             val pendingIntent = MediaStore.createWriteRequest(context.contentResolver, listOf(song.uri))
             writeLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
         } else {
             try {
-                context.contentResolver.update(song.uri, values, null, null)
-                onSongUpdated()
-                onDismiss()
+                val updatedRows = context.contentResolver.update(song.uri, values, null, null)
+                if (updatedRows > 0) {
+                    onSongUpdated()
+                    onDismiss()
+                } else {
+                    saveError = "No se pudo actualizar la información de la canción."
+                }
             } catch (e: RecoverableSecurityException) {
+                pendingValues = values
                 writeLauncher.launch(
                     IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build(),
                 )
-            } catch (e: Exception) {
-                e.printStackTrace()
+            } catch (e: SecurityException) {
+                saveError = e.localizedMessage ?: "No se pudo guardar la información de la canción."
             }
         }
     }
@@ -86,6 +110,13 @@ fun TagEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                saveError?.let { error ->
+                    Text(
+                        error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         },
         confirmButton = {

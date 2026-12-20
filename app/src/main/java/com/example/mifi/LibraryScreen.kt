@@ -1,9 +1,7 @@
 package com.example.mifi
 
-import android.Manifest
 import android.app.Activity
 import android.app.RecoverableSecurityException
-import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -26,15 +24,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.media3.common.C
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
 import kotlinx.coroutines.launch
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.media3.common.Player
 import com.example.mifi.ui.theme.MiFiTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,9 +125,12 @@ fun LibraryScreen() {
             }
         }
     }
-    var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
-    var controller by remember { mutableStateOf<MediaController?>(null) }
-    var currentPlayingId by remember { mutableStateOf<Long?>(null) }
+    val playbackState = rememberLibraryPlaybackState(isInspection)
+    val songs = playbackState.songs
+    val controller = playbackState.controller
+    val currentPlayingId = playbackState.currentPlayingId
+    val hasPermission = playbackState.hasAudioPermission
+    val audioPermission = playbackState.audioPermission
 
     val themeMode by ThemeManager.mode.collectAsState()
     val isDarkTheme = isSystemInDarkTheme()
@@ -146,53 +142,48 @@ fun LibraryScreen() {
         }
     }
 
-    val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.READ_MEDIA_AUDIO
-    } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
-    }
-
-    var hasPermission by remember {
-        mutableStateOf(
-            isInspection || (ContextCompat.checkSelfPermission(context, audioPermission) ==
-                PackageManager.PERMISSION_GRANTED)
-        )
-    }
-
-    DisposableEffect(controller) {
-        val c = controller
-        if (c == null) {
-            currentPlayingId = null
-            onDispose {}
-        } else {
-            val listener = object : Player.Listener {
-                override fun onEvents(player: Player, events: Player.Events) {
-                    currentPlayingId = player.currentMediaItem?.mediaId?.toLongOrNull()
-                }
-            }
-            currentPlayingId = c.currentMediaItem?.mediaId?.toLongOrNull()
-            c.addListener(listener)
-            onDispose { c.removeListener(listener) }
-        }
-    }
-
+    var pendingDeleteSongId by remember { mutableStateOf<Long?>(null) }
     val deleteLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
+        val deletedSongId = pendingDeleteSongId
+        pendingDeleteSongId = null
         if (result.resultCode == Activity.RESULT_OK) {
-            scope.launch { songs = MusicRepository(context).loadSongs() }
+            deletedSongId?.let { songId ->
+                val player = playbackState.controller
+                if ((player != null) && (player.mediaItemCount > 0)) {
+                    for (index in player.mediaItemCount - 1 downTo 0) {
+                        if (player.getMediaItemAt(index).mediaId == songId.toString()) {
+                            player.removeMediaItem(index)
+                        }
+                    }
+                }
+            }
+            scope.launch { playbackState.reloadSongs() }
         }
     }
 
     fun deleteSong(song: Song) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            pendingDeleteSongId = song.id
             val pendingIntent = MediaStore.createDeleteRequest(context.contentResolver, listOf(song.uri))
             deleteLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
         } else {
             try {
-                context.contentResolver.delete(song.uri, null, null)
-                scope.launch { songs = MusicRepository(context).loadSongs() }
+                val deletedRows = context.contentResolver.delete(song.uri, null, null)
+                if (deletedRows > 0) {
+                    val player = playbackState.controller
+                    if ((player != null) && (player.mediaItemCount > 0)) {
+                        for (index in player.mediaItemCount - 1 downTo 0) {
+                            if (player.getMediaItemAt(index).mediaId == song.id.toString()) {
+                                player.removeMediaItem(index)
+                            }
+                        }
+                    }
+                    scope.launch { playbackState.reloadSongs() }
+                }
             } catch (e: RecoverableSecurityException) {
+                pendingDeleteSongId = song.id
                 deleteLauncher.launch(
                     IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build()
                 )
@@ -202,77 +193,27 @@ fun LibraryScreen() {
 
     val audioLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted -> hasPermission = granted }
-
-    val notificationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { }
-
-    DisposableEffect(context) {
-        if (isInspection) {
-            onDispose {}
-        } else {
-            val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-            val future = MediaController.Builder(context, token).buildAsync()
-            future.addListener(
-                { controller = runCatching { future.get() }.getOrNull() },
-                ContextCompat.getMainExecutor(context)
-            )
-            onDispose {
-                MediaController.releaseFuture(future)
-                controller = null
-            }
-        }
-    }
-
-    LaunchedEffect(hasPermission) {
-        if (hasPermission && !isInspection) {
-            songs = MusicRepository(context).loadSongs()
-            if ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) &&
-                (ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED)
-            ) {
-                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
-
-    val playSongs: (List<Song>, Int) -> Unit = { list, index ->
-        controller?.let { c ->
-            c.setMediaItems(list.map { it.toMediaItem() }, index, 0L)
-            c.prepare()
-            c.play()
-        }
-    }
-    val addNext: (Song) -> Unit = { song ->
-        controller?.let { c ->
-            if (c.mediaItemCount == 0) {
-                c.setMediaItem(song.toMediaItem())
-                c.prepare()
-                c.play()
-            } else {
-                val index = if (c.currentMediaItemIndex == C.INDEX_UNSET) 0
-                else c.currentMediaItemIndex + 1
-                c.addMediaItem(index.coerceAtMost(c.mediaItemCount), song.toMediaItem())
-            }
-        }
-    }
-    val addToEnd: (Song) -> Unit = { song ->
-        controller?.let { c ->
-            if (c.mediaItemCount == 0) {
-                c.setMediaItem(song.toMediaItem())
-                c.prepare()
-                c.play()
-            } else {
-                c.addMediaItem(song.toMediaItem())
-            }
-        }
-    }
+    ) { granted -> playbackState.hasAudioPermission = granted }
 
     if (showPlayer) {
-        controller?.let { NowPlayingScreen(it, onClose = { showPlayer = false }) }
+        controller?.let {
+            NowPlayingScreen(
+                controller = it,
+                librarySongs = songs,
+                onDeleteSong = ::deleteSong,
+                onSongUpdated = {
+                    scope.launch {
+                        playbackState.reloadSongs()
+                        playbackState.refreshCurrentMediaItem()
+                    }
+                },
+                onOpenSettings = { showSettings = true },
+                onPlaySongs = playbackState::playSongs,
+                onAddNext = playbackState::addNext,
+                onAddToEnd = playbackState::addToEnd,
+                onClose = { showPlayer = false },
+            )
+        }
     }
     if (showSettings) {
         SettingsScreen(onClose = { showSettings = false })
@@ -402,9 +343,9 @@ fun LibraryScreen() {
                                 currentPlayingId = currentPlayingId,
                                 query = query,
                                 sortOption = sortOption,
-                                onPlaySongs = playSongs,
-                                onAddNext = addNext,
-                                onAddToEnd = addToEnd,
+                                onPlaySongs = playbackState::playSongs,
+                                onAddNext = playbackState::addNext,
+                                onAddToEnd = playbackState::addToEnd,
                                 onDelete = { song -> deleteSong(song) },
                                 onPickArtistImage = { artistName ->
                                     activeArtistForImage = artistName
