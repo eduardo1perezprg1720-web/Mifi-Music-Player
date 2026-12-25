@@ -15,8 +15,8 @@ android {
         applicationId = "com.example.mifi"
         minSdk = 29
         targetSdk = 37
-        versionCode = 52
-        versionName = "3.1.0"
+        versionCode = 53
+        versionName = "3.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
