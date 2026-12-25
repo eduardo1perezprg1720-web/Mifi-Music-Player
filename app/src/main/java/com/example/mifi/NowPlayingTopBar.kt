@@ -163,8 +163,9 @@ internal fun NowPlayingTrackActionsRow(
                 contentDescription = "Más opciones",
                 buttonSize = 35.dp,
                 iconSize = 18.dp,
-                onClick = { showMore = true },
-            )
+            ) {
+                showMore = true
+            }
             DropdownMenu(
                 expanded = showMore,
                 onDismissRequest = { showMore = false },
