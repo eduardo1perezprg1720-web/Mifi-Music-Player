@@ -605,8 +605,9 @@ fun NowPlayingScreen(
                                             onShowArtist = { showArtistDetails = true },
                                             onSetAs = { showSetAs = true },
                                             onOpenSettings = onOpenSettings,
-                                            onAddToPlaylist = { showAddToPlaylist = true },
-                                        )
+                                        ) {
+                                            showAddToPlaylist = true
+                                        }
                                     }
                                     Text(
                                         metadata?.artist?.toString().orEmpty(),
@@ -690,8 +691,9 @@ fun NowPlayingScreen(
                                         trackActionsEnabled = currentSong != null,
                                         onShowQueue = { showQueue = true },
                                         onAddToPlaylist = { showAddToPlaylist = true },
-                                        onShowTrackDetails = { showTrackDetails = true },
-                                    )
+                                    ) {
+                                        showTrackDetails = true
+                                    }
                                 }
                             }
                         }
@@ -840,8 +842,9 @@ fun NowPlayingScreen(
                                     onShowArtist = { showArtistDetails = true },
                                     onSetAs = { showSetAs = true },
                                     onOpenSettings = onOpenSettings,
-                                    onAddToPlaylist = { showAddToPlaylist = true },
-                                )
+                                ) {
+                                    showAddToPlaylist = true
+                                }
                             }
                             Text(
                                 metadata?.artist?.toString().orEmpty(),
@@ -922,8 +925,9 @@ fun NowPlayingScreen(
                                 trackActionsEnabled = currentSong != null,
                                 onShowQueue = { showQueue = true },
                                 onAddToPlaylist = { showAddToPlaylist = true },
-                                onShowTrackDetails = { showTrackDetails = true },
-                            )
+                            ) {
+                                showTrackDetails = true
+                            }
                         }
                     }
                 }

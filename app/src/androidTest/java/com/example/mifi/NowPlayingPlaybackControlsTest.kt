@@ -130,26 +130,24 @@ class NowPlayingPlaybackControlsTest {
     @Test
     fun portraitUtilityActionsForwardQueueFavoriteAndPlaylistActions() {
         var queueCount = 0
-        var favoriteCount = 0
         var playlistCount = 0
 
         composeTestRule.setContent {
             MiFiTheme {
                 NowPlayingUtilityActions(
-                    isFavorite = false,
-                    dominantColor = Color.Blue,
+                    trackActionsEnabled = true,
                     onShowQueue = { queueCount++ },
-                    onToggleFavorite = { favoriteCount++ },
-                ) { playlistCount++ }
+                    onAddToPlaylist = { playlistCount++ },
+                ) {
+                    // onShowTrackDetails
+                }
             }
         }
 
         composeTestRule.onNodeWithContentDescription("Cola").performClick()
-        composeTestRule.onNodeWithContentDescription("Añadir a favoritos").performClick()
         composeTestRule.onNodeWithContentDescription("Añadir a playlist").performClick()
 
         assertEquals(1, queueCount)
-        assertEquals(1, favoriteCount)
         assertEquals(1, playlistCount)
     }
 }
