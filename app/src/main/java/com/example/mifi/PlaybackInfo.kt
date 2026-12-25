@@ -3,6 +3,7 @@ package com.example.mifi
 import kotlinx.coroutines.flow.MutableStateFlow
 
 object PlaybackInfo {
+    val origin = MutableStateFlow("Música")
     val source = MutableStateFlow("")
     val output = MutableStateFlow("")
     val gain = MutableStateFlow("")

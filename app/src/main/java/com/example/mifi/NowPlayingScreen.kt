@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -185,7 +186,7 @@ fun NowPlayingScreen(
     onDeleteSong: (Song) -> Unit,
     onSongUpdated: () -> Unit,
     onOpenSettings: () -> Unit,
-    onPlaySongs: (List<Song>, Int) -> Unit,
+    onPlaySongs: (List<Song>, Int, String) -> Unit,
     onAddNext: (Song) -> Unit,
     onAddToEnd: (Song) -> Unit,
     onClose: () -> Unit,
@@ -220,7 +221,7 @@ fun NowPlayingScreen(
     }
 
     val audioSource by PlaybackInfo.source.collectAsState()
-    val outputDevice by PlaybackInfo.outputDevice.collectAsState()
+    val playbackOrigin by PlaybackInfo.origin.collectAsState()
 
     val context = LocalContext.current
 
@@ -566,68 +567,53 @@ fun NowPlayingScreen(
                                 verticalArrangement = Arrangement.SpaceBetween,
                                 horizontalAlignment = Alignment.Start,
                             ) {
+                                NowPlayingTopBar(
+                                    dominantColor = dominantColor,
+                                    playbackOrigin = playbackOrigin,
+                                    artist = metadata?.artist?.toString().orEmpty(),
+                                    onClose = onClose,
+                                )
+
                                 Column {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
-                                            "Reproduciendo",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = Color.White.copy(alpha = 0.9f),
+                                            text = metadata?.title?.toString().orEmpty(),
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
-                                        LiquidGlassSurface(
-                                            modifier = Modifier.size(44.dp),
-                                            shape = CircleShape,
-                                            elevation = 6.dp,
-                                            onClick = currentId?.let { id ->
-                                                { FavoritesManager.toggle(id) }
+                                        NowPlayingTrackActionsRow(
+                                            isFavorite = isFavorite,
+                                            dominantColor = dominantColor,
+                                            trackActionsEnabled = currentSong != null,
+                                            albumActionEnabled = albumInfo != null,
+                                            artistActionEnabled = artistInfo != null,
+                                            onToggleFavorite = {
+                                                currentId?.let { FavoritesManager.toggle(it) }
                                             },
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
-                                                contentDescription = "Me gusta",
-                                                tint = if (isFavorite) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(22.dp),
-                                            )
-                                        }
+                                            onShareTrack = { currentSong?.let(::shareSong) },
+                                            onOpenEqualizer = { showEqualizer = true },
+                                            onOpenSleepTimer = { showSleepTimer = true },
+                                            onEditTrack = { showTagEditor = true },
+                                            onDeleteTrack = { showDeleteConfirmation = true },
+                                            onShowTrackDetails = { showTrackDetails = true },
+                                            onShowAlbum = { showAlbumDetails = true },
+                                            onShowArtist = { showArtistDetails = true },
+                                            onSetAs = { showSetAs = true },
+                                            onOpenSettings = onOpenSettings,
+                                            onAddToPlaylist = { showAddToPlaylist = true },
+                                        )
                                     }
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        metadata?.title?.toString().orEmpty(),
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        maxLines = 2,
-                                    )
-                                    Spacer(Modifier.height(4.dp))
                                     Text(
                                         metadata?.artist?.toString().orEmpty(),
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                     )
-                                    Text(
-                                        metadata?.albumTitle?.toString().orEmpty(),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                    )
-                                }
-
-                                if (audioSource.isNotEmpty()) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = dominantColor.copy(alpha = 0.2f),
-                                        border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f)),
-                                    ) {
-                                        Text(
-                                            text = "$audioSource · $outputDevice",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = dominantColor,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            maxLines = 1,
-                                        )
-                                    }
                                 }
 
                                 Column {
@@ -649,18 +635,40 @@ fun NowPlayingScreen(
 
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs), style = MaterialTheme.typography.labelMedium)
-                                        Text(formatTime(ui.durationMs), style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            text = formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs),
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                        if (audioSource.isNotEmpty()) {
+                                            Surface(
+                                                modifier = Modifier.weight(2f),
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = dominantColor.copy(alpha = 0.2f),
+                                                border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f)),
+                                            ) {
+                                                Text(
+                                                    text = audioSource,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = dominantColor,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    textAlign = TextAlign.Center,
+                                                )
+                                            }
+                                        } else {
+                                            Spacer(Modifier.weight(2f))
+                                        }
+                                        Text(
+                                            text = formatTime(ui.durationMs),
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            textAlign = TextAlign.End,
+                                        )
                                     }
-
-                                    Spacer(Modifier.height(12.dp))
-
-                                    SystemVolumeControl(
-                                        dominantColor = dominantColor,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
 
                                     Spacer(Modifier.height(12.dp))
 
@@ -674,7 +682,15 @@ fun NowPlayingScreen(
                                         onPrevious = { controller.seekToPrevious() },
                                         onPlayPause = { if (ui.isPlaying) controller.pause() else controller.play() },
                                         onNext = { controller.seekToNext() },
+                                        onToggleLyrics = { showLyrics = !showLyrics },
+                                        isLyricsVisible = showLyrics,
+                                    )
+
+                                    NowPlayingUtilityActions(
+                                        trackActionsEnabled = currentSong != null,
+                                        onShowQueue = { showQueue = true },
                                         onAddToPlaylist = { showAddToPlaylist = true },
+                                        onShowTrackDetails = { showTrackDetails = true },
                                     )
                                 }
                             }
@@ -691,20 +707,9 @@ fun NowPlayingScreen(
                         ) {
                             NowPlayingTopBar(
                                 dominantColor = dominantColor,
+                                playbackOrigin = playbackOrigin,
+                                artist = metadata?.artist?.toString().orEmpty(),
                                 onClose = onClose,
-                                onOpenEqualizer = { showEqualizer = true },
-                                onOpenSleepTimer = { showSleepTimer = true },
-                                trackActionsEnabled = currentSong != null,
-                                albumActionEnabled = albumInfo != null,
-                                artistActionEnabled = artistInfo != null,
-                                onEditTrack = { showTagEditor = true },
-                                onDeleteTrack = { showDeleteConfirmation = true },
-                                onShareTrack = { currentSong?.let(::shareSong) },
-                                onShowTrackDetails = { showTrackDetails = true },
-                                onShowAlbum = { showAlbumDetails = true },
-                                onShowArtist = { showArtistDetails = true },
-                                onSetAs = { showSetAs = true },
-                                onOpenSettings = onOpenSettings,
                             )
 
                             BoxWithConstraints(
@@ -805,57 +810,46 @@ fun NowPlayingScreen(
                                 }
                             }
 
-                            Text(
-                                metadata?.title?.toString().orEmpty(),
-                                style = MaterialTheme.typography.headlineSmall,
-                                maxLines = 1,
-                                textAlign = TextAlign.Center,
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = metadata?.title?.toString().orEmpty(),
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                NowPlayingTrackActionsRow(
+                                    isFavorite = isFavorite,
+                                    dominantColor = dominantColor,
+                                    trackActionsEnabled = currentSong != null,
+                                    albumActionEnabled = albumInfo != null,
+                                    artistActionEnabled = artistInfo != null,
+                                    onToggleFavorite = {
+                                        currentId?.let { FavoritesManager.toggle(it) }
+                                    },
+                                    onShareTrack = { currentSong?.let(::shareSong) },
+                                    onOpenEqualizer = { showEqualizer = true },
+                                    onOpenSleepTimer = { showSleepTimer = true },
+                                    onEditTrack = { showTagEditor = true },
+                                    onDeleteTrack = { showDeleteConfirmation = true },
+                                    onShowTrackDetails = { showTrackDetails = true },
+                                    onShowAlbum = { showAlbumDetails = true },
+                                    onShowArtist = { showArtistDetails = true },
+                                    onSetAs = { showSetAs = true },
+                                    onOpenSettings = onOpenSettings,
+                                    onAddToPlaylist = { showAddToPlaylist = true },
+                                )
+                            }
                             Text(
                                 metadata?.artist?.toString().orEmpty(),
+                                modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                textAlign = TextAlign.Center,
                             )
-                            Text(
-                                metadata?.albumTitle?.toString().orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                textAlign = TextAlign.Center,
-                            )
-
-                            if (audioSource.isNotEmpty()) {
-                                Spacer(Modifier.height(4.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = dominantColor.copy(alpha = 0.2f),
-                                    border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f)),
-                                ) {
-                                    Text(
-                                        text = audioSource,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = dominantColor,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        maxLines = 1,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
-
-                            NowPlayingUtilityActions(
-                                isFavorite = isFavorite,
-                                dominantColor = dominantColor,
-                                onShowQueue = { showQueue = true },
-                                onToggleFavorite = {
-                                    currentId?.let { FavoritesManager.toggle(it) }
-                                },
-                            ) {
-                                showAddToPlaylist = true
-                            }
-
-                            Spacer(Modifier.height(8.dp))
 
                             val maxValue = ui.durationMs.coerceAtLeast(1L).toFloat()
                             WaveformSlider(
@@ -875,10 +869,39 @@ fun NowPlayingScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs), style = MaterialTheme.typography.labelMedium)
-                                Text(formatTime(ui.durationMs), style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    text = formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs),
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                if (audioSource.isNotEmpty()) {
+                                    Surface(
+                                        modifier = Modifier.weight(2f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = dominantColor.copy(alpha = 0.2f),
+                                        border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f)),
+                                    ) {
+                                        Text(
+                                            text = audioSource,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = dominantColor,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                } else {
+                                    Spacer(Modifier.weight(2f))
+                                }
+                                Text(
+                                    text = formatTime(ui.durationMs),
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    textAlign = TextAlign.End,
+                                )
                             }
 
                             NowPlayingPlaybackControls(
@@ -891,9 +914,15 @@ fun NowPlayingScreen(
                                 onPrevious = { controller.seekToPrevious() },
                                 onPlayPause = { if (ui.isPlaying) controller.pause() else controller.play() },
                                 onNext = { controller.seekToNext() },
-                                onAddToPlaylist = { showAddToPlaylist = true },
                                 onToggleLyrics = { showLyrics = !showLyrics },
                                 isLyricsVisible = showLyrics,
+                            )
+
+                            NowPlayingUtilityActions(
+                                trackActionsEnabled = currentSong != null,
+                                onShowQueue = { showQueue = true },
+                                onAddToPlaylist = { showAddToPlaylist = true },
+                                onShowTrackDetails = { showTrackDetails = true },
                             )
                         }
                     }

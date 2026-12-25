@@ -111,7 +111,7 @@ internal fun MediaGroupDetailsDialog(
     favorites: Set<Long>,
     currentPlayingId: Long?,
     onDismiss: () -> Unit,
-    onPlaySongs: (List<Song>, Int) -> Unit,
+    onPlaySongs: (List<Song>, Int, String) -> Unit,
     onAddNext: (Song) -> Unit,
     onAddToEnd: (Song) -> Unit,
     onDelete: (Song) -> Unit,

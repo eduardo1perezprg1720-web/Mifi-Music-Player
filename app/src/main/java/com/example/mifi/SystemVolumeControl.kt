@@ -121,7 +121,7 @@ internal fun SystemVolumeSlider(
             imageVector = PlayerIcons.VolumeUp,
             contentDescription = "Volumen",
             tint = if (enabled) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(19.dp),
         )
         WaveformSlider(
             value = value.coerceIn(0f, 1f),

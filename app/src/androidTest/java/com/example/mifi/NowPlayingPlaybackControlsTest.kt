@@ -39,7 +39,6 @@ class NowPlayingPlaybackControlsTest {
                     onPrevious = { previousCount++ },
                     onPlayPause = { playPauseCount++ },
                     onNext = { nextCount++ },
-                    onAddToPlaylist = {},
                     onToggleLyrics = { lyricsCount++ },
                 )
             }
@@ -47,7 +46,7 @@ class NowPlayingPlaybackControlsTest {
 
         composeTestRule.onNodeWithContentDescription("Sin repetir").performClick()
         assertTrue(
-            composeTestRule.onAllNodesWithText("Aleatorio").fetchSemanticsNodes().isEmpty()
+            composeTestRule.onAllNodesWithText("Aleatorio").fetchSemanticsNodes().isEmpty(),
         )
         composeTestRule.onNodeWithContentDescription("Canción anterior").performClick()
         composeTestRule.onNodeWithContentDescription("Reproducir").performClick()
@@ -77,7 +76,6 @@ class NowPlayingPlaybackControlsTest {
                     onPrevious = {},
                     onPlayPause = {},
                     onNext = {},
-                    onAddToPlaylist = {},
                 )
             }
         }
@@ -90,7 +88,10 @@ class NowPlayingPlaybackControlsTest {
 
     @Test
     fun playbackModeCyclesThroughShuffleAndRepeatStates() {
-        var state = PlaybackModeState(false, Player.REPEAT_MODE_OFF)
+        var state = PlaybackModeState(
+            isShuffleEnabled = false,
+            repeatMode = Player.REPEAT_MODE_OFF,
+        )
 
         state = nextPlaybackMode(state)
         assertEquals(PlaybackModeState(true, Player.REPEAT_MODE_OFF), state)
@@ -103,7 +104,7 @@ class NowPlayingPlaybackControlsTest {
     }
 
     @Test
-    fun landscapeControlsOmitQueueButton() {
+    fun landscapeControlsShowLyricsInsteadOfDuplicatePlaylistAction() {
         composeTestRule.setContent {
             MiFiTheme {
                 NowPlayingPlaybackControls(
@@ -116,12 +117,11 @@ class NowPlayingPlaybackControlsTest {
                     onPrevious = {},
                     onPlayPause = {},
                     onNext = {},
-                    onAddToPlaylist = {},
                 )
             }
         }
 
-        composeTestRule.onNodeWithContentDescription("Añadir a playlist").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Mostrar letra").assertIsDisplayed()
         assertTrue(
             composeTestRule.onAllNodesWithContentDescription("Cola").fetchSemanticsNodes().isEmpty()
         )
@@ -140,8 +140,7 @@ class NowPlayingPlaybackControlsTest {
                     dominantColor = Color.Blue,
                     onShowQueue = { queueCount++ },
                     onToggleFavorite = { favoriteCount++ },
-                    onAddToPlaylist = { playlistCount++ },
-                )
+                ) { playlistCount++ }
             }
         }
 

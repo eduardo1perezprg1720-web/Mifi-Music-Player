@@ -92,7 +92,7 @@ fun DetailScreen(
     favorites: Set<Long>,
     currentPlayingId: Long?,
     onBack: () -> Unit,
-    onPlaySongs: (List<Song>, Int) -> Unit,
+    onPlaySongs: (List<Song>, Int, String) -> Unit,
     onAddNext: (Song) -> Unit,
     onAddToEnd: (Song) -> Unit,
     onDelete: (Song) -> Unit,
@@ -278,7 +278,7 @@ fun DetailScreen(
                     )
                     Spacer(Modifier.height(14.dp))
                     Button(
-                        onClick = { if (sortedSongs.isNotEmpty()) onPlaySongs(sortedSongs, 0) },
+                        onClick = { if (sortedSongs.isNotEmpty()) onPlaySongs(sortedSongs, 0, title) },
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     ) {
@@ -296,7 +296,7 @@ fun DetailScreen(
                     song = song,
                     isFavorite = songId in favorites,
                     isCurrent = songId == currentPlayingId,
-                    onClick = { onPlaySongs(sortedSongs, index) },
+                    onClick = { onPlaySongs(sortedSongs, index, title) },
                     onToggleFavorite = { FavoritesManager.toggle(songId) },
                     onPlayNext = { onAddNext(song) },
                     onAddToEnd = { onAddToEnd(song) },

@@ -57,7 +57,8 @@ class LibraryPlaybackState internal constructor(
         player.seekTo(index, positionMs)
     }
 
-    fun playSongs(list: List<Song>, index: Int) {
+    fun playSongs(list: List<Song>, index: Int, originName: String = "Música") {
+        PlaybackInfo.origin.value = originName.ifBlank { "Música" }
         controller?.let { player ->
             player.setMediaItems(list.map { it.toMediaItem() }, index, 0L)
             player.prepare()

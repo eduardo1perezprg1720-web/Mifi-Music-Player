@@ -57,7 +57,6 @@ internal fun NowPlayingPlaybackControls(
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    onAddToPlaylist: () -> Unit,
     onToggleLyrics: () -> Unit = {},
     isLyricsVisible: Boolean = false,
 ) {
@@ -86,33 +85,6 @@ internal fun NowPlayingPlaybackControls(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PlaybackModeButton(
-                size = 52.dp,
-                iconSize = 24.dp,
-                icon = playbackModeIcon,
-                contentDescription = playbackModeDescription,
-                tint = playbackModeTint,
-                onClick = onCyclePlaybackMode,
-            )
-            SkipButton(60.dp, 28.dp, PlayerIcons.SkipPrevious, "Canción anterior", dominantColor, onPrevious)
-            PlayPauseButton(76.dp, 38.dp, isPlaying, dominantColor, onPlayPause)
-            SkipButton(60.dp, 28.dp, PlayerIcons.SkipNext, "Siguiente canción", dominantColor, onNext)
-            ActionButton(
-                size = 52.dp,
-                iconSize = 24.dp,
-                icon = PlayerIcons.Add,
-                contentDescription = "Añadir a playlist",
-                onClick = onAddToPlaylist,
-            )
-        }
-    } else {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PlaybackModeButton(
                 size = 48.dp,
                 iconSize = 20.dp,
                 icon = playbackModeIcon,
@@ -132,16 +104,43 @@ internal fun NowPlayingPlaybackControls(
                 onClick = onToggleLyrics,
             )
         }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PlaybackModeButton(
+                size = 44.dp,
+                iconSize = 18.dp,
+                icon = playbackModeIcon,
+                contentDescription = playbackModeDescription,
+                tint = playbackModeTint,
+                onClick = onCyclePlaybackMode,
+            )
+            SkipButton(52.dp, 24.dp, PlayerIcons.SkipPrevious, "Canción anterior", dominantColor, onPrevious)
+            PlayPauseButton(68.dp, 32.dp, isPlaying, dominantColor, onPlayPause)
+            SkipButton(52.dp, 24.dp, PlayerIcons.SkipNext, "Siguiente canción", dominantColor, onNext)
+            ActionButton(
+                size = 44.dp,
+                iconSize = 18.dp,
+                icon = PlayerIcons.MusicNote,
+                contentDescription = if (isLyricsVisible) "Ocultar letra" else "Mostrar letra",
+                tint = if (isLyricsVisible) dominantColor else null,
+                onClick = onToggleLyrics,
+            )
+        }
     }
 }
 
 @Composable
 internal fun NowPlayingUtilityActions(
-    isFavorite: Boolean,
-    dominantColor: Color,
+    trackActionsEnabled: Boolean,
     onShowQueue: () -> Unit,
-    onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onShowTrackDetails: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -151,26 +150,27 @@ internal fun NowPlayingUtilityActions(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ActionButton(
-            size = 48.dp,
-            iconSize = 22.dp,
+            size = 38.dp,
+            iconSize = 18.dp,
             icon = PlayerIcons.Queue,
             contentDescription = "Cola",
             onClick = onShowQueue,
         )
         ActionButton(
-            size = 48.dp,
-            iconSize = 22.dp,
-            icon = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
-            contentDescription = if (isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
-            tint = if (isFavorite) dominantColor else null,
-            onClick = onToggleFavorite,
-        )
-        ActionButton(
-            size = 48.dp,
-            iconSize = 22.dp,
+            size = 38.dp,
+            iconSize = 18.dp,
             icon = PlayerIcons.Add,
             contentDescription = "Añadir a playlist",
+            enabled = trackActionsEnabled,
             onClick = onAddToPlaylist,
+        )
+        ActionButton(
+            size = 38.dp,
+            iconSize = 18.dp,
+            icon = PlayerIcons.Info,
+            contentDescription = "Detalles de la pista",
+            enabled = trackActionsEnabled,
+            onClick = onShowTrackDetails,
         )
     }
 }
@@ -264,19 +264,21 @@ private fun ActionButton(
     icon: ImageVector,
     contentDescription: String,
     tint: Color? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     LiquidGlassSurface(
         modifier = Modifier.size(size),
         shape = CircleShape,
         elevation = 6.dp,
-        onClick = onClick,
+        onClick = onClick.takeIf { enabled },
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = (tint ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                    .let { if (enabled) it else it.copy(alpha = 0.38f) },
                 modifier = Modifier.size(iconSize),
             )
         }
