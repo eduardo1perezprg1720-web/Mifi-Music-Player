@@ -52,7 +52,7 @@ fun LibraryScreen() {
     }
 
     if (updateDialogInfo != null) {
-        val [newVer, url] = requireNotNull(updateDialogInfo)
+        val (newVer, url) = requireNotNull(updateDialogInfo)
         AlertDialog(
             onDismissRequest = { updateDialogInfo = null },
             title = { Text("¡Nueva versión disponible! (v$newVer)") },

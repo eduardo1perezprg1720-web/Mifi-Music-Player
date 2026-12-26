@@ -28,32 +28,32 @@ data class FolderInfo(
 )
 
 fun List<Song>.toAlbums(): List<AlbumInfo> =
-    groupBy { [_, _, _, album] ->
+    groupBy { (_, _, _, album) ->
         album.trim().ifEmpty { "Álbum desconocido" }.lowercase()
-    }.entries.asSequence().map { [_, songs] ->
-        val [_, _, artist, album] = songs.first()
+    }.entries.asSequence().map { (_, songs) ->
+        val (_, _, artist, album) = songs.first()
         val albumName = album.trim().ifEmpty { "Álbum desconocido" }
         val artistName = artist.trim().ifEmpty { "Artista desconocido" }
         AlbumInfo(
             name = albumName,
             artist = artistName,
-            songs = songs.sortedBy { [_, title] -> title.lowercase() },
+            songs = songs.sortedBy { (_, title) -> title.lowercase() },
         )
-    }.sortedBy { [name] -> name.lowercase() }.toList()
+    }.sortedBy { it.name.lowercase() }.toList()
 
 fun List<Song>.toArtists(): List<ArtistInfo> =
-    groupBy { [_, _, artist] -> artist.trim().ifEmpty { "Artista desconocido" } }
+    groupBy { (_, _, artist) -> artist.trim().ifEmpty { "Artista desconocido" } }
         .entries.asSequence()
-        .map { [key, songs] -> ArtistInfo(key, songs) }
-        .sortedBy { [name] -> name.lowercase() }
+        .map { (key, songs) -> ArtistInfo(key, songs) }
+        .sortedBy { it.name.lowercase() }
         .toList()
 
 fun List<Song>.toFolders(): List<FolderInfo> =
     groupBy(Song::folderPath)
         .entries.asSequence()
-        .map { [folderPath, songs] ->
+        .map { (folderPath, songs) ->
             val folderName = folderPath.substringAfterLast("/").ifEmpty { "Almacenamiento" }
             FolderInfo(folderName, folderPath, songs)
         }
-        .sortedBy { [name] -> name.lowercase() }
+        .sortedBy { it.name.lowercase() }
         .toList()

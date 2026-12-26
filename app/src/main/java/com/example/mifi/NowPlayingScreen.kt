@@ -18,6 +18,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -27,14 +28,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
@@ -47,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -718,10 +716,10 @@ fun NowPlayingScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = 6.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                val side = minOf(maxWidth, maxHeight)
+                                val side = minOf(maxWidth, maxHeight) * 0.85f
                                 Box(
                                     modifier = Modifier
                                         .size(side)
@@ -812,16 +810,17 @@ fun NowPlayingScreen(
                                 }
                             }
 
+                            Spacer(Modifier.height(3.dp))
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = metadata?.title?.toString().orEmpty(),
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).basicMarquee(),
                                     style = MaterialTheme.typography.headlineSmall,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 NowPlayingTrackActionsRow(
                                     isFavorite = isFavorite,
@@ -846,6 +845,7 @@ fun NowPlayingScreen(
                                     showAddToPlaylist = true
                                 }
                             }
+                            Spacer(Modifier.height(6.dp))
                             Text(
                                 metadata?.artist?.toString().orEmpty(),
                                 modifier = Modifier.fillMaxWidth(),
@@ -854,6 +854,7 @@ fun NowPlayingScreen(
                                 maxLines = 1,
                             )
 
+                            Spacer(Modifier.height(14.dp))
                             val maxValue = ui.durationMs.coerceAtLeast(1L).toFloat()
                             WaveformSlider(
                                 value = if (isSeeking) seekValue else ui.positionMs.toFloat(),
@@ -870,6 +871,7 @@ fun NowPlayingScreen(
                                 dominantColor = dominantColor,
                             )
 
+                            Spacer(Modifier.height(6.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -907,6 +909,7 @@ fun NowPlayingScreen(
                                 )
                             }
 
+                            Spacer(Modifier.weight(0.15f))
                             NowPlayingPlaybackControls(
                                 isLandscape = false,
                                 isPlaying = ui.isPlaying,
@@ -921,6 +924,7 @@ fun NowPlayingScreen(
                                 isLyricsVisible = showLyrics,
                             )
 
+                            Spacer(Modifier.height(18.dp))
                             NowPlayingUtilityActions(
                                 trackActionsEnabled = currentSong != null,
                                 onShowQueue = { showQueue = true },
@@ -928,6 +932,7 @@ fun NowPlayingScreen(
                             ) {
                                 showTrackDetails = true
                             }
+                            Spacer(Modifier.height(14.dp))
                         }
                     }
                 }
@@ -1067,181 +1072,369 @@ private fun LyricsView(
 fun NowPlayingScreenProposalPreview() {
     com.example.mifi.ui.theme.MiFiTheme(darkTheme = true) {
         Surface(modifier = Modifier.fillMaxSize()) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF1E1E1E)),
-                contentAlignment = Alignment.Center,
+                    .background(Color(0xFF1E1E1E))
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    // Header
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = {}) {
-                            Icon(PlayerIcons.Back, contentDescription = null, tint = Color.White)
-                        }
-                        Text("Reproduciendo", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                        IconButton(onClick = {}) {
-                            Icon(PlayerIcons.MoreVert, contentDescription = null, tint = Color.White)
-                        }
-                    }
+                // Top Bar
+                NowPlayingTopBar(
+                    dominantColor = Color(0xFFD4AF37),
+                    playbackOrigin = "Música",
+                    artist = "El Tri",
+                    onClose = {},
+                )
 
-                    // Album Art
+                // Album Art
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val side = minOf(maxWidth, maxHeight) * 0.85f
                     Box(
                         modifier = Modifier
-                            .size(280.dp)
-                            .clip(RoundedCornerShape(24.dp))
+                            .size(side)
+                            .clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFF333333)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(PlayerIcons.Album, contentDescription = null, modifier = Modifier.size(100.dp), tint = Color(0xFFD4AF37))
-                    }
-
-                    // Favorite Button (Liquid Glass)
-                    LiquidGlassSurface(
-                        modifier = Modifier.size(44.dp),
-                        shape = CircleShape,
-                        elevation = 6.dp,
-                        onClick = {},
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(PlayerIcons.Favorite, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(22.dp))
-                        }
-                    }
-
-                    // Song Info (Title, Artist, Album, Audio Info)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("A.D.O. - Live", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(4.dp))
-                        Text("El Tri", style = MaterialTheme.typography.titleMedium, color = Color.Gray)
-                        Spacer(Modifier.height(2.dp))
-                        Text("El Tri Unplugged", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                        Spacer(Modifier.height(6.dp))
+                        Icon(PlayerIcons.Album, contentDescription = null, modifier = Modifier.size(90.dp), tint = Color(0xFFD4AF37))
                         Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(12.dp),
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFD4AF37).copy(alpha = 0.2f),
-                            border = BorderStroke(1.dp, Color(0xFFD4AF37).copy(alpha = 0.5f)),
+                            color = Color.Black.copy(alpha = 0.55f),
                         ) {
                             Text(
-                                text = "FLAC Hi-Res · 96.0 kHz · 2 canales",
+                                "Letra",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFD4AF37),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
                     }
-
-                    // Controls & Liquid Glass Capsule
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        LinearProgressIndicator(
-                            progress = { 0.35f },
-                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
-                            color = Color(0xFFD4AF37),
-                            trackColor = Color.DarkGray,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text("1:15", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                            Text("3:51", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            LiquidGlassSurface(
-                                modifier = Modifier.size(56.dp),
-                                shape = CircleShape,
-                                elevation = 8.dp,
-                                onClick = {},
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(Color(0xFFD4AF37).copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(PlayerIcons.SkipPrevious, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(26.dp))
-                                }
-                            }
-
-                            LiquidGlassSurface(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .shadow(12.dp, CircleShape),
-                                shape = CircleShape,
-                                elevation = 12.dp,
-                                onClick = {},
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(Color(0xFFD4AF37).copy(alpha = 0.85f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(PlayerIcons.Play, contentDescription = null, tint = Color.Black, modifier = Modifier.size(34.dp))
-                                }
-                            }
-
-                            LiquidGlassSurface(
-                                modifier = Modifier.size(56.dp),
-                                shape = CircleShape,
-                                elevation = 8.dp,
-                                onClick = {},
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(Color(0xFFD4AF37).copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(PlayerIcons.SkipNext, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(26.dp))
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                LiquidGlassSurface(modifier = Modifier.size(48.dp), shape = CircleShape, elevation = 6.dp, onClick = {}) {
-                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Icon(PlayerIcons.Shuffle, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                                LiquidGlassSurface(modifier = Modifier.size(48.dp), shape = CircleShape, elevation = 6.dp, onClick = {}) {
-                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Icon(PlayerIcons.Add, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                                LiquidGlassSurface(modifier = Modifier.size(48.dp), shape = CircleShape, elevation = 6.dp, onClick = {}) {
-                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Icon(PlayerIcons.Queue, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
+
+                Spacer(Modifier.height(3.dp))
+
+                // Title & Actions Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "A.D.O. - Live",
+                        modifier = Modifier.weight(1f).basicMarquee(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                    NowPlayingTrackActionsRow(
+                        isFavorite = true,
+                        dominantColor = Color(0xFFD4AF37),
+                        trackActionsEnabled = true,
+                        albumActionEnabled = true,
+                        artistActionEnabled = true,
+                        onToggleFavorite = {},
+                        onShareTrack = {},
+                        onOpenEqualizer = {},
+                        onOpenSleepTimer = {},
+                        onEditTrack = {},
+                        onDeleteTrack = {},
+                        onShowTrackDetails = {},
+                        onShowAlbum = {},
+                        onShowArtist = {},
+                        onSetAs = {},
+                        onOpenSettings = {},
+                    ) {}
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                // Artist
+                Text(
+                    "El Tri",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.Gray,
+                    maxLines = 1,
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                // Slider
+                LinearProgressIndicator(
+                    progress = { 0.35f },
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
+                    color = Color(0xFFD4AF37),
+                    trackColor = Color.DarkGray,
+                )
+
+                Spacer(Modifier.height(6.dp))
+
+                // Time & Audio Source
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("1:15", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                    Surface(
+                        modifier = Modifier.weight(2f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFD4AF37).copy(alpha = 0.2f),
+                        border = BorderStroke(1.dp, Color(0xFFD4AF37).copy(alpha = 0.5f)),
+                    ) {
+                        Text(
+                            text = "FLAC Hi-Res · 96.0 kHz",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFD4AF37),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    Text("3:51", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Color.Gray, textAlign = TextAlign.End)
+                }
+
+                Spacer(Modifier.weight(0.15f))
+
+                // Playback Controls
+                NowPlayingPlaybackControls(
+                    isLandscape = false,
+                    isPlaying = false,
+                    isShuffleActive = true,
+                    repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF,
+                    dominantColor = Color(0xFFD4AF37),
+                    onCyclePlaybackMode = {},
+                    onPrevious = {},
+                    onPlayPause = {},
+                    onNext = {},
+                    onToggleLyrics = {},
+                    isLyricsVisible = false,
+                )
+
+                Spacer(Modifier.weight(0.1f))
+
+                // Utility Actions
+                NowPlayingUtilityActions(
+                    trackActionsEnabled = true,
+                    onShowQueue = {},
+                    onAddToPlaylist = {},
+                    onShowTrackDetails = {},
+                )
+
+                Spacer(Modifier.height(10.dp))
             }
         }
     }
 }
+
+@Preview(name = "Lyrics View Preview", showBackground = true, widthDp = 380, heightDp = 500)
+@Composable
+fun LyricsViewPreview() {
+    com.example.mifi.ui.theme.MiFiTheme(darkTheme = true) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                LyricsView(
+                    lyricsResult = LyricsResult(
+                        isSynced = true,
+                        lines = listOf(
+                            LyricLine(0L, "Intro music playing..."),
+                            LyricLine(5000L, "First line of the song lyrics"),
+                            LyricLine(10000L, "Active highlighted current lyric line"),
+                            LyricLine(15000L, "Following lyric line in the song"),
+                            LyricLine(20000L, "Ending chorus line"),
+                        ),
+                    ),
+                    isLoading = false,
+                    positionMs = 12000L,
+                    dominantColor = Color(0xFFD4AF37),
+                    onSeekTo = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Modelo Realista Pantalla Reproducción (Tuning)", showBackground = true, widthDp = 412, heightDp = 892)
+@Composable
+fun NowPlayingRealisticLayoutPreview() {
+    com.example.mifi.ui.theme.MiFiTheme(darkTheme = true) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                NowPlayingTopBar(
+                    dominantColor = Color(0xFFD4AF37),
+                    playbackOrigin = "Álbum · El Tri Unplugged",
+                    artist = "El Tri",
+                    onClose = {},
+                )
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val side = minOf(maxWidth, maxHeight) * 0.85f
+                    Box(
+                        modifier = Modifier
+                            .size(side)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            PlayerIcons.Album,
+                            contentDescription = null,
+                            modifier = Modifier.size(90.dp),
+                            tint = Color(0xFFD4AF37),
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(12.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.Black.copy(alpha = 0.55f),
+                        ) {
+                            Text(
+                                "Letra",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(3.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "A.D.O. - Live (Versión Extendida)",
+                        modifier = Modifier.weight(1f).basicMarquee(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                    )
+                    NowPlayingTrackActionsRow(
+                        isFavorite = true,
+                        dominantColor = Color(0xFFD4AF37),
+                        trackActionsEnabled = true,
+                        albumActionEnabled = true,
+                        artistActionEnabled = true,
+                        onToggleFavorite = {},
+                        onShareTrack = {},
+                        onOpenEqualizer = {},
+                        onOpenSleepTimer = {},
+                        onEditTrack = {},
+                        onDeleteTrack = {},
+                        onShowTrackDetails = {},
+                        onShowAlbum = {},
+                        onShowArtist = {},
+                        onSetAs = {},
+                        onOpenSettings = {},
+                    ) {}
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                Text(
+                    "El Tri",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                var previewSliderValue by remember { mutableFloatStateOf(75000f) }
+                WaveformSlider(
+                    value = previewSliderValue,
+                    onValueChange = { previewSliderValue = it },
+                    onValueChangeFinished = {},
+                    valueRange = 0f..210000f,
+                    dominantColor = Color(0xFFD4AF37),
+                    sliderContentDescription = "Waveform Progress Slider",
+                )
+
+                Spacer(Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "1:15",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Surface(
+                        modifier = Modifier.weight(2f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFD4AF37).copy(alpha = 0.2f),
+                        border = BorderStroke(1.dp, Color(0xFFD4AF37).copy(alpha = 0.5f)),
+                    ) {
+                        Text(
+                            text = "FLAC Hi-Res · 96.0 kHz",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFD4AF37),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = "3:50",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.End,
+                    )
+                }
+
+                Spacer(Modifier.weight(0.15f))
+
+                NowPlayingPlaybackControls(
+                    isLandscape = false,
+                    isPlaying = true,
+                    isShuffleActive = true,
+                    repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF,
+                    dominantColor = Color(0xFFD4AF37),
+                    onCyclePlaybackMode = {},
+                    onPrevious = {},
+                    onPlayPause = {},
+                    onNext = {},
+                    onToggleLyrics = {},
+                    isLyricsVisible = false,
+                )
+
+                Spacer(Modifier.height(18.dp))
+
+                NowPlayingUtilityActions(
+                    trackActionsEnabled = true,
+                    onShowQueue = {},
+                    onAddToPlaylist = {},
+                    onShowTrackDetails = {},
+                )
+
+                Spacer(Modifier.height(14.dp))
+            }
+        }
+    }
+}
+
