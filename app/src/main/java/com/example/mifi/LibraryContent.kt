@@ -39,10 +39,10 @@ private sealed class LibraryDestination {
 }
 
 private fun List<Song>.matching(q: String): List<Song> =
-    if (q.isEmpty()) this else filter {
-        it.title.contains(q, ignoreCase = true) ||
-            it.artist.contains(q, ignoreCase = true) ||
-            it.album.contains(q, ignoreCase = true)
+    if (q.isEmpty()) this else filter { song ->
+        song.title.contains(q, ignoreCase = true) ||
+            song.artist.contains(q, ignoreCase = true) ||
+            song.album.contains(q, ignoreCase = true)
     }
 
 @Composable
@@ -662,8 +662,9 @@ private fun HistorySection(
                     onToggleFavorite = { FavoritesManager.toggle(song.id) },
                     onPlayNext = { onAddNext(song) },
                     onAddToEnd = { onAddToEnd(song) },
-                    onDelete = { onDelete(song) },
-                )
+                ) {
+                    onDelete(song)
+                }
             }
         }
     }
