@@ -117,7 +117,7 @@ fun ListeningStatsScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
                 ) {
                     Column(modifier = Modifier.padding(8.dp)) {
-                        topSongs.forEachIndexed { index, item ->
+                        topSongs.forEachIndexed { index, (_, name, subtitle, count) ->
                             ListItem(
                                 leadingContent = {
                                     Box(
@@ -135,11 +135,11 @@ fun ListeningStatsScreen(
                                         )
                                     }
                                 },
-                                content = { Text(item.name, maxLines = 1, fontWeight = FontWeight.SemiBold) },
-                                supportingContent = { Text(item.subtitle, maxLines = 1) },
+                                content = { Text(name, maxLines = 1, fontWeight = FontWeight.SemiBold) },
+                                supportingContent = { Text(subtitle, maxLines = 1) },
                                 trailingContent = {
                                     Text(
-                                        "${item.count} reproducciones",
+                                        "$count reproducciones",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
