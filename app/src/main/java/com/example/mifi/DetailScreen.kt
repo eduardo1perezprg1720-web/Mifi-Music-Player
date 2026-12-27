@@ -82,12 +82,8 @@ fun PlaylistCover(
 
 @Composable
 fun DetailScreen(
-    modifier: Modifier = Modifier,
     title: String,
     subtitle: String,
-    representativeSongId: Long? = null,
-    artistNameForAvatar: String? = null,
-    playlistNameForCover: String? = null,
     songs: List<Song>,
     favorites: Set<Long>,
     currentPlayingId: Long?,
@@ -96,6 +92,10 @@ fun DetailScreen(
     onAddNext: (Song) -> Unit,
     onAddToEnd: (Song) -> Unit,
     onDelete: (Song) -> Unit,
+    modifier: Modifier = Modifier,
+    representativeSongId: Long? = null,
+    artistNameForAvatar: String? = null,
+    playlistNameForCover: String? = null,
     onPickPlaylistCover: ((String) -> Unit)? = null,
     onRemovePlaylistCover: ((String) -> Unit)? = null,
     hasCustomCover: Boolean = false,
@@ -290,7 +290,7 @@ fun DetailScreen(
                 }
             }
 
-            itemsIndexed(sortedSongs, key = ::detailSongKey) { index, song ->
+            itemsIndexed(sortedSongs, key = { _, (id) -> id }) { index, song ->
                 val songId = song.id
                 SongRow(
                     song = song,
@@ -303,11 +303,7 @@ fun DetailScreen(
                 ) {
                     onDelete(song)
                 }
-
             }
         }
     }
 }
-
-@Suppress("UNUSED_PARAMETER")
-private fun detailSongKey(index: Int, song: Song): Long = song.id

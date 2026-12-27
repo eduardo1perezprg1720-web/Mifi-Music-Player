@@ -35,7 +35,7 @@ class SettingsScreenTest {
 
         composeTestRule.setContent {
             MiFiTheme {
-                SettingsScreen(onClose = { closed = true })
+                SettingsScreen { closed = true }
             }
         }
 

@@ -288,8 +288,7 @@ fun NowPlayingTrackActionsRowPreview() {
                 onShowArtist = {},
                 onSetAs = {},
                 onOpenSettings = {},
-                onAddToPlaylist = {},
-            )
+            ) {}
         }
     }
 }
@@ -320,8 +319,7 @@ fun NowPlayingTrackActionsRowLightPreview() {
                 onShowArtist = {},
                 onSetAs = {},
                 onOpenSettings = {},
-                onAddToPlaylist = {},
-            )
+            ) {}
         }
     }
 }
