@@ -58,8 +58,19 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private val deviceCallback = object : AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = updateOutputDeviceLabel()
-        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = updateOutputDeviceLabel()
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+            updateOutputDeviceLabel()
+            if (::player.isInitialized) {
+                EqualizerManager.attach(applicationContext, player.audioSessionId)
+            }
+        }
+
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+            updateOutputDeviceLabel()
+            if (::player.isInitialized) {
+                EqualizerManager.attach(applicationContext, player.audioSessionId)
+            }
+        }
     }
 
     private val librarySessionCallback = object : MediaLibrarySession.Callback {
