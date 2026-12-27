@@ -80,7 +80,7 @@ fun ArtistList(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items(artists, key = { it.name }) { artist ->
-            var menuExpanded by remember { mutableStateOf(false) }
+            var menuExpanded by remember { mutableStateOf(value = false) }
             val customImages by ArtistImageManager.customImages.collectAsState()
             val hasCustomImage = customImages.containsKey(artist.name)
 

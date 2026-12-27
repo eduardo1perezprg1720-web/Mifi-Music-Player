@@ -82,7 +82,7 @@ object ListeningHistoryManager {
         currentEvents.add(0, PlayEvent(songId, now))
         val trimmedEvents = currentEvents.take(1000)
         playEvents.value = trimmedEvents
-        val eventsString = trimmedEvents.joinToString(",") { (id, timestamp) -> "$id:$timestamp" }
+        val eventsString = trimmedEvents.joinToString(",") { (songId, timestamp) -> "$songId:$timestamp" }
         p.edit { putString("play_events", eventsString) }
 
         val currentCount = p.getInt("count_$songId", 0) + 1
@@ -107,19 +107,19 @@ object ListeningHistoryManager {
         val songCountMap = mutableMapOf<Long, Int>()
         val artistCountMap = mutableMapOf<String, Int>()
 
-        for ((songId, _) in events) {
+        for ([songId] in events) {
             songCountMap[songId] = (songCountMap[songId] ?: 0) + 1
-            val song = songs.firstOrNull { (id) -> id == songId }
+            val song = songs.firstOrNull { [id] -> id == songId }
             if ((song != null) && (song.artist.isNotBlank())) {
                 artistCountMap[song.artist] = (artistCountMap[song.artist] ?: 0) + 1
             }
         }
 
-        val topSongId = songCountMap.maxByOrNull { (_, count) -> count }?.key
-        val topSong = songs.firstOrNull { (id) -> id == topSongId }
+        val topSongId = songCountMap.maxByOrNull { entry -> entry.value }?.key
+        val topSong = songs.firstOrNull { song -> song.id == topSongId }
         val topSongPlays = topSongId?.let { songCountMap[it] } ?: 0
 
-        val topArtist = artistCountMap.maxByOrNull { it.value }?.key
+        val topArtist = artistCountMap.maxByOrNull { entry -> entry.value }?.key
         val topArtistPlays = topArtist?.let { artistCountMap[it] } ?: 0
 
         return Pair(Pair(topSong, topSongPlays), Pair(topArtist, topArtistPlays))
@@ -159,8 +159,8 @@ object ListeningHistoryManager {
 
         val summaries = mutableListOf<MonthSummary>()
 
-        for ((yearMonth, monthEvents) in eventsByMonth.entries.sortedByDescending { (it.key.first * 12) + it.key.second.value }) {
-            val (year, month) = yearMonth
+        for ([yearMonth, monthEvents] in eventsByMonth.entries.sortedByDescending { [key] -> (key.first * 12) + key.second.value }) {
+            val [year, month] = yearMonth
             val monthName = "${monthNames[month] ?: month.name} $year"
 
             val weeks = mutableListOf<WeekSummary>()
@@ -175,7 +175,7 @@ object ListeningHistoryManager {
                     date.dayOfMonth in (startDay..endDay)
                 }
 
-                val (topSongPair, topArtistPair) = computeTopForEvents(weekEvents, songs)
+                val [topSongPair, topArtistPair] = computeTopForEvents(weekEvents, songs)
                 weeks.add(
                     WeekSummary(
                         weekNumberInMonth = w,

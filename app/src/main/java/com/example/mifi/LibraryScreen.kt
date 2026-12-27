@@ -215,7 +215,7 @@ fun LibraryScreen() {
         }
     }
     if (showSettings) {
-        SettingsScreen(onClose = { showSettings = false })
+        SettingsScreen { showSettings = false }
     }
 
     val backdropState = rememberLiquidGlassBackdropState()

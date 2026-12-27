@@ -311,7 +311,7 @@ object LyricsManager {
             }
         }
 
-        val sorted = if (isSynced) lines.sortedBy { (timeMs, _) -> timeMs } else lines
+        val sorted = if (isSynced) lines.sortedBy(LyricLine::timeMs) else lines
         return LyricsResult(isSynced = isSynced, lines = sorted)
     }
 }

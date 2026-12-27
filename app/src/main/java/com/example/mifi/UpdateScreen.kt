@@ -219,7 +219,7 @@ fun UpdateScreen(onBack: () -> Unit) {
 fun UpdateScreenPreview() {
     MiFiTheme(darkTheme = true) {
         Surface(modifier = Modifier.fillMaxSize()) {
-            UpdateScreen(onBack = {})
+            UpdateScreen {}
         }
     }
 }

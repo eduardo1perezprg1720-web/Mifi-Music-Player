@@ -291,7 +291,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         persistPlaybackState()
-        if (!player.playWhenReady || player.mediaItemCount == 0) {
+        if ((!player.playWhenReady) || (player.mediaItemCount == 0)) {
             stopSelf()
         }
     }

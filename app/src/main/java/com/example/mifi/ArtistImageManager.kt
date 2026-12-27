@@ -21,9 +21,9 @@ object ArtistImageManager {
         imagesDir = File(appContext.filesDir, "artist_avatars").apply { mkdirs() }
 
         val map = mutableMapOf<String, String>()
-        for ((k, v) in prefs?.all.orEmpty()) {
-            val path = (v as? String) ?: continue
-            map[k] = path
+        for ((key, value) in prefs?.all.orEmpty()) {
+            val path = (value as? String) ?: continue
+            map[key] = path
         }
         customImages.value = map
     }

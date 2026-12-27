@@ -27,11 +27,8 @@ fun ListeningStatsScreen(
         ListeningStatsManager.loadStats(songs)
     }
 
-    val stats by ListeningStatsManager.stats.collectAsState()
-    val totalPlayTimeMinutes = stats.totalPlayTimeMinutes
-    val totalPlaysCount = stats.totalPlaysCount
-    val topSongs = stats.topSongs
-    val topArtists = stats.topArtists
+    val (totalPlayTimeMinutes, totalPlaysCount, topSongs, topArtists) =
+        ListeningStatsManager.stats.collectAsState().value
 
     BackHandler(onBack = onBack)
 

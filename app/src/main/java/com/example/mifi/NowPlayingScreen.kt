@@ -1084,8 +1084,7 @@ fun NowPlayingScreenProposalPreview() {
                     dominantColor = Color(0xFFD4AF37),
                     playbackOrigin = "Música",
                     artist = "El Tri",
-                    onClose = {},
-                )
+                ) {}
 
                 // Album Art
                 BoxWithConstraints(
@@ -1226,8 +1225,7 @@ fun NowPlayingScreenProposalPreview() {
                     trackActionsEnabled = true,
                     onShowQueue = {},
                     onAddToPlaylist = {},
-                    onShowTrackDetails = {},
-                )
+                ) {}
 
                 Spacer(Modifier.height(10.dp))
             }
@@ -1255,8 +1253,7 @@ fun LyricsViewPreview() {
                     isLoading = false,
                     positionMs = 12000L,
                     dominantColor = Color(0xFFD4AF37),
-                    onSeekTo = {},
-                )
+                ) {}
             }
         }
     }
@@ -1277,8 +1274,7 @@ fun NowPlayingRealisticLayoutPreview() {
                     dominantColor = Color(0xFFD4AF37),
                     playbackOrigin = "Álbum · El Tri Unplugged",
                     artist = "El Tri",
-                    onClose = {},
-                )
+                ) {}
 
                 BoxWithConstraints(
                     modifier = Modifier
@@ -1429,8 +1425,7 @@ fun NowPlayingRealisticLayoutPreview() {
                     trackActionsEnabled = true,
                     onShowQueue = {},
                     onAddToPlaylist = {},
-                    onShowTrackDetails = {},
-                )
+                ) {}
 
                 Spacer(Modifier.height(14.dp))
             }

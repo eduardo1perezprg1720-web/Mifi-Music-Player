@@ -100,7 +100,7 @@ object ListeningStatsManager {
             .sortedByDescending { (_, value) -> value }
             .take(5)
             .map { (id, count) ->
-                val song = allSongs.firstOrNull { (songIdVal, _) -> songIdVal == id }
+                val song = allSongs.firstOrNull { song -> song.id == id }
                 TopItemStat(
                     id = id.toString(),
                     name = song?.title ?: "Canción #$id",

@@ -80,7 +80,7 @@ object UpdateChecker {
                         }
                     }
 
-                    newerReleases.sortWith { left, right -> compareVersions(left.version, right.version) }
+                    newerReleases.sortWith { item1, item2 -> compareVersions(item1.version, item2.version) }
                     val nextRelease = newerReleases.lastOrNull()
 
                     if (nextRelease != null) {

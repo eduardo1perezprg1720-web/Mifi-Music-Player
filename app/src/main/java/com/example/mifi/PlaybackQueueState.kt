@@ -27,10 +27,10 @@ internal fun resolvePlaybackQueue(
     }
     if (availableItems.isEmpty()) return null
 
-    val exactCurrentIndex = availableItems.indexOfFirst { it.first == safeCurrentIndex }
+    val exactCurrentIndex = availableItems.indexOfFirst { [itemIndex] -> itemIndex == safeCurrentIndex }
     val restoredIndex = when {
         exactCurrentIndex >= 0 -> exactCurrentIndex
-        else -> availableItems.indexOfFirst { it.first > safeCurrentIndex }
+        else -> availableItems.indexOfFirst { [itemIndex] -> itemIndex > safeCurrentIndex }
             .takeIf { it >= 0 }
             ?: availableItems.lastIndex
     }
