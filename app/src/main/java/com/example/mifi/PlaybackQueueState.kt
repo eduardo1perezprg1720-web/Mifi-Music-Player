@@ -36,7 +36,7 @@ internal fun resolvePlaybackQueue(
     }
 
     return RestoredPlaybackQueue(
-        mediaIds = availableItems.map { it.second },
+        mediaIds = availableItems.map { [_, id] -> id },
         currentIndex = restoredIndex,
         positionMs = if (exactCurrentIndex >= 0) savedPositionMs.coerceAtLeast(0L) else 0L,
     )

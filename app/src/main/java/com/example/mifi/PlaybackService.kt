@@ -461,6 +461,6 @@ private fun encodingName(encoding: Int): String = when (encoding) {
 }
 
 private fun khz(hz: Int): HzString =
-    if (hz % 1000 == 0) (hz / 1000).toString() else "%.1f".format(hz / 1000.0)
+    if ((hz % 1000) == 0) (hz / 1000).toString() else "%.1f".format(hz / 1000.0)
 
 private typealias HzString = String
