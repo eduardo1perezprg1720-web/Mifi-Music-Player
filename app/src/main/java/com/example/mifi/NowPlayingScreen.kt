@@ -569,6 +569,7 @@ fun NowPlayingScreen(
                                     dominantColor = dominantColor,
                                     playbackOrigin = playbackOrigin,
                                     artist = metadata?.artist?.toString().orEmpty(),
+                                    showVolumeButton = false,
                                     onClose = onClose,
                                 )
 
@@ -579,10 +580,9 @@ fun NowPlayingScreen(
                                     ) {
                                         Text(
                                             text = metadata?.title?.toString().orEmpty(),
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f).basicMarquee(),
                                             style = MaterialTheme.typography.headlineSmall,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         NowPlayingTrackActionsRow(
                                             isFavorite = isFavorite,
@@ -590,6 +590,7 @@ fun NowPlayingScreen(
                                             trackActionsEnabled = currentSong != null,
                                             albumActionEnabled = albumInfo != null,
                                             artistActionEnabled = artistInfo != null,
+                                            showVolumeButton = true,
                                             onToggleFavorite = {
                                                 currentId?.let { FavoritesManager.toggle(it) }
                                             },

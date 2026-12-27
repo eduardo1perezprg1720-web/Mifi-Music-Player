@@ -41,6 +41,7 @@ internal fun NowPlayingTopBar(
     dominantColor: Color,
     playbackOrigin: String = "Música",
     artist: String = "",
+    showVolumeButton: Boolean = true,
     onClose: () -> Unit,
 ) {
     var showVolume by remember { mutableStateOf(value = false) }
@@ -87,28 +88,30 @@ internal fun NowPlayingTopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Box {
-                TopActionButton(
-                    icon = PlayerIcons.VolumeUp,
-                    contentDescription = "Ajustar volumen",
-                    buttonSize = 35.dp,
-                    iconSize = 18.dp,
-                ) {
-                    showVolume = true
-                }
-                DropdownMenu(
-                    expanded = showVolume,
-                    onDismissRequest = { showVolume = false },
-                    containerColor = liquidGlassMenuContainerColor(),
-                    shape = RoundedCornerShape(16.dp),
-                    border = liquidGlassBorder(),
-                ) {
-                    SystemVolumeControl(
-                        dominantColor = dominantColor,
-                        modifier = Modifier
-                            .width(280.dp)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
+            if (showVolumeButton) {
+                Box {
+                    TopActionButton(
+                        icon = PlayerIcons.VolumeUp,
+                        contentDescription = "Ajustar volumen",
+                        buttonSize = 35.dp,
+                        iconSize = 18.dp,
+                    ) {
+                        showVolume = true
+                    }
+                    DropdownMenu(
+                        expanded = showVolume,
+                        onDismissRequest = { showVolume = false },
+                        containerColor = liquidGlassMenuContainerColor(),
+                        shape = RoundedCornerShape(16.dp),
+                        border = liquidGlassBorder(),
+                    ) {
+                        SystemVolumeControl(
+                            dominantColor = dominantColor,
+                            modifier = Modifier
+                                .width(280.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
         }
@@ -122,6 +125,7 @@ internal fun NowPlayingTrackActionsRow(
     trackActionsEnabled: Boolean,
     albumActionEnabled: Boolean,
     artistActionEnabled: Boolean,
+    showVolumeButton: Boolean = false,
     onToggleFavorite: () -> Unit,
     onShareTrack: () -> Unit,
     onOpenEqualizer: () -> Unit,
@@ -149,6 +153,33 @@ internal fun NowPlayingTrackActionsRow(
             enabled = trackActionsEnabled,
             onClick = onToggleFavorite,
         )
+        if (showVolumeButton) {
+            var showVolume by remember { mutableStateOf(value = false) }
+            Box {
+                TopActionButton(
+                    icon = PlayerIcons.VolumeUp,
+                    contentDescription = "Ajustar volumen",
+                    buttonSize = 35.dp,
+                    iconSize = 18.dp,
+                ) {
+                    showVolume = true
+                }
+                DropdownMenu(
+                    expanded = showVolume,
+                    onDismissRequest = { showVolume = false },
+                    containerColor = liquidGlassMenuContainerColor(),
+                    shape = RoundedCornerShape(16.dp),
+                    border = liquidGlassBorder(),
+                ) {
+                    SystemVolumeControl(
+                        dominantColor = dominantColor,
+                        modifier = Modifier
+                            .width(280.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
         TopActionButton(
             icon = PlayerIcons.Share,
             contentDescription = "Compartir",

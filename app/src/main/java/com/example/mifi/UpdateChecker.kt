@@ -11,7 +11,12 @@ import android.os.Build
 import android.os.Environment
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
@@ -25,7 +30,18 @@ data class UpdateInfo(
     val isUpdateAvailable: Boolean,
 )
 
+data class DownloadProgress(
+    val isDownloading: Boolean = false,
+    val bytesDownloaded: Long = 0L,
+    val totalBytes: Long = 0L,
+    val progressFraction: Float = 0f,
+    val percentage: Int = 0,
+    val error: String? = null,
+)
+
 object UpdateChecker {
+
+    val downloadState = MutableStateFlow(DownloadProgress())
 
     suspend fun getUpdateDetails(
         context: Context,
@@ -170,6 +186,50 @@ object UpdateChecker {
         val downloadManager = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val downloadId = downloadManager.enqueue(request)
 
+        downloadState.value = DownloadProgress(isDownloading = true, progressFraction = 0f, percentage = 0)
+
+        val scope = CoroutineScope(Dispatchers.IO)
+        scope.launch {
+            var downloading = true
+            while (downloading) {
+                delay(200.milliseconds)
+                val query = DownloadManager.Query().setFilterById(downloadId)
+                val cursor = downloadManager.query(query)
+                if ((cursor != null) && cursor.moveToFirst()) {
+                    val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                    val downloadedIndex = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                    val totalIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+
+                    if (statusIndex >= 0 && downloadedIndex >= 0 && totalIndex >= 0) {
+                        val status = cursor.getInt(statusIndex)
+                        val downloaded = cursor.getLong(downloadedIndex)
+                        val total = cursor.getLong(totalIndex)
+
+                        val fraction = if (total > 0) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                        val percent = (fraction * 100).toInt()
+
+                        downloadState.value = DownloadProgress(
+                            isDownloading = (status == DownloadManager.STATUS_RUNNING) || (status == DownloadManager.STATUS_PENDING),
+                            bytesDownloaded = downloaded,
+                            totalBytes = total,
+                            progressFraction = fraction,
+                            percentage = percent,
+                        )
+
+                        if ((status == DownloadManager.STATUS_SUCCESSFUL) || (status == DownloadManager.STATUS_FAILED)) {
+                            downloading = false
+                            if (status == DownloadManager.STATUS_FAILED) {
+                                downloadState.value = DownloadProgress(isDownloading = false, error = "Error al descargar la actualización")
+                            }
+                        }
+                    }
+                } else {
+                    downloading = false
+                }
+                cursor?.close()
+            }
+        }
+
         val onComplete = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
@@ -177,6 +237,7 @@ object UpdateChecker {
                     try {
                         appContext.unregisterReceiver(this)
                     } catch (_: Exception) {}
+                    downloadState.value = DownloadProgress(isDownloading = false, progressFraction = 1f, percentage = 100)
                     installApk(appContext, file)
                 }
             }
