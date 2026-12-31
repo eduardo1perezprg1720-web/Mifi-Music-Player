@@ -25,16 +25,18 @@ class MainActivity : ComponentActivity() {
             val themeMode by ThemeManager.mode.collectAsState()
             val albumArtScheme by AlbumArtThemeManager.scheme.collectAsState()
             val useDarkTheme = when (themeMode) {
-                ThemeMode.DARK -> true
+                ThemeMode.DARK, ThemeMode.TIDAL -> true
                 ThemeMode.LIGHT -> false
                 ThemeMode.SYSTEM, ThemeMode.DYNAMIC, ThemeMode.ALBUM_ART -> isSystemInDarkTheme()
             }
             val useDynamicColor = themeMode == ThemeMode.DYNAMIC
+            val isTidal = themeMode == ThemeMode.TIDAL
             val activeAlbumArtScheme = if (themeMode == ThemeMode.ALBUM_ART) albumArtScheme else null
 
             MiFiTheme(
                 darkTheme = useDarkTheme,
                 dynamicColor = useDynamicColor,
+                tidalTheme = isTidal,
                 albumArtColorScheme = activeAlbumArtScheme,
             ) {
                 LibraryScreen()

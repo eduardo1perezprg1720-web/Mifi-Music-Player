@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,7 +50,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -61,9 +63,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.session.MediaController
+import androidx.media3.common.Player
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -194,7 +198,6 @@ fun NowPlayingScreen(
     var seekValue by remember { mutableFloatStateOf(0f) }
     val favorites by FavoritesManager.ids.collectAsState()
 
-    val backgroundImage = ui.art
     val dominantColor = rememberDominantColor(ui.art)
 
     val metadata = ui.mediaItem?.mediaMetadata
@@ -220,6 +223,7 @@ fun NowPlayingScreen(
 
     val audioSource by PlaybackInfo.source.collectAsState()
     val playbackOrigin by PlaybackInfo.origin.collectAsState()
+    val themeMode by ThemeManager.mode.collectAsState()
 
     val context = LocalContext.current
 
@@ -458,41 +462,45 @@ fun NowPlayingScreen(
                         )
                     },
             ) {
-                // Fondo difuminado
-                Crossfade(
-                    targetState = backgroundImage,
-                    animationSpec = tween(durationMillis = 400),
-                    label = "BgCrossfade",
-                ) { art ->
-                    if (art != null) {
-                        Image(
-                            bitmap = art,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .let {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) it.blur(60.dp) else it
-                                },
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    MaterialTheme.colorScheme.background.copy(
-                                        alpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.55f else 0.82f,
-                                    ),
-                                ),
-                        )
-                    }
-                }
+                if (themeMode == ThemeMode.TIDAL) {
+                    TidalNowPlayingLayout(
+                        ui = ui,
+                        controller = controller,
+                        isFavorite = isFavorite,
+                        dominantColor = dominantColor,
+                        playbackOrigin = playbackOrigin,
+                        showLyrics = showLyrics,
+                        isLoadingLyrics = isLoadingLyrics,
+                        lyricsResult = lyricsResult,
+                        onToggleLyrics = { showLyrics = !showLyrics },
+                        onToggleFavorite = { currentId?.let { FavoritesManager.toggle(it) } },
+                        onShareTrack = { currentSong?.let(::shareSong) },
+                        onOpenEqualizer = { showEqualizer = true },
+                        onShowQueue = { showQueue = true },
+                        onShowTrackDetails = { showTrackDetails = true },
+                    )
+                } else {
+                    // Fondo atmosférico vivo derivado del color de la carátula
+                    val adaptiveBgColor = rememberAlbumArtBackground(dominantColor)
+                    val bgBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            adaptiveBgColor,
+                            adaptiveBgColor,
+                            adaptiveBgColor.copy(alpha = 0.85f),
+                        ),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(bgBrush),
+                    )
 
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
                     val isLandscape = maxWidth > maxHeight
 
                     if (isLandscape) {
@@ -552,7 +560,9 @@ fun NowPlayingScreen(
                                         lyricsResult = lyricsResult,
                                         isLoading = isLoadingLyrics,
                                         positionMs = ui.positionMs,
-                                        dominantColor = dominantColor,
+                                        art = ui.art,
+                                        title = metadata?.title?.toString(),
+                                        artist = metadata?.artist?.toString(),
                                     ) { timeMs -> controller.seekTo(timeMs) }
                                 }
                             }
@@ -643,21 +653,25 @@ fun NowPlayingScreen(
                                             style = MaterialTheme.typography.labelMedium,
                                         )
                                         if (audioSource.isNotEmpty()) {
-                                            Surface(
+                                            Box(
                                                 modifier = Modifier.weight(2f),
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = dominantColor.copy(alpha = 0.2f),
-                                                border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f)),
+                                                contentAlignment = Alignment.Center,
                                             ) {
-                                                Text(
-                                                    text = audioSource,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = dominantColor,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    textAlign = TextAlign.Center,
-                                                )
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = Color.Black.copy(alpha = 0.35f),
+                                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
+                                                ) {
+                                                    Text(
+                                                        text = audioSource,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                        color = Color.White.copy(alpha = 0.90f),
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        textAlign = TextAlign.Center,
+                                                    )
+                                                }
                                             }
                                         } else {
                                             Spacer(Modifier.weight(2f))
@@ -670,7 +684,7 @@ fun NowPlayingScreen(
                                         )
                                     }
 
-                                    Spacer(Modifier.height(12.dp))
+                                    Spacer(Modifier.height(24.dp))
 
                                     NowPlayingPlaybackControls(
                                         isLandscape = true,
@@ -710,6 +724,7 @@ fun NowPlayingScreen(
                                 dominantColor = dominantColor,
                                 playbackOrigin = playbackOrigin,
                                 artist = metadata?.artist?.toString().orEmpty(),
+                                showVolumeButton = false,
                                 onClose = onClose,
                             )
 
@@ -805,13 +820,15 @@ fun NowPlayingScreen(
                                             lyricsResult = lyricsResult,
                                             isLoading = isLoadingLyrics,
                                             positionMs = ui.positionMs,
-                                            dominantColor = dominantColor,
+                                            art = ui.art,
+                                            title = metadata?.title?.toString(),
+                                            artist = metadata?.artist?.toString(),
                                         ) { timeMs -> controller.seekTo(timeMs) }
                                     }
                                 }
                             }
 
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(24.dp))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -821,11 +838,13 @@ fun NowPlayingScreen(
                                     text = metadata?.title?.toString().orEmpty(),
                                     modifier = Modifier.weight(1f).basicMarquee(),
                                     style = MaterialTheme.typography.headlineSmall,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                 )
                                 NowPlayingTrackActionsRow(
                                     isFavorite = isFavorite,
-                                    dominantColor = dominantColor,
+                                    dominantColor = Color.White,
                                     trackActionsEnabled = currentSong != null,
                                     albumActionEnabled = albumInfo != null,
                                     artistActionEnabled = artistInfo != null,
@@ -846,16 +865,16 @@ fun NowPlayingScreen(
                                     showAddToPlaylist = true
                                 }
                             }
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(16.dp))
                             Text(
                                 metadata?.artist?.toString().orEmpty(),
                                 modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = Color.White.copy(alpha = 0.70f),
                                 maxLines = 1,
                             )
 
-                            Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(24.dp))
                             val maxValue = ui.durationMs.coerceAtLeast(1L).toFloat()
                             WaveformSlider(
                                 value = if (isSeeking) seekValue else ui.positionMs.toFloat(),
@@ -869,10 +888,10 @@ fun NowPlayingScreen(
                                     isSeeking = false
                                 },
                                 valueRange = 0f..maxValue,
-                                dominantColor = dominantColor,
+                                dominantColor = Color.White,
                             )
 
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(16.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -881,23 +900,28 @@ fun NowPlayingScreen(
                                     text = formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs),
                                     modifier = Modifier.weight(1f),
                                     style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White.copy(alpha = 0.70f),
                                 )
                                 if (audioSource.isNotEmpty()) {
-                                    Surface(
+                                    Box(
                                         modifier = Modifier.weight(2f),
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = dominantColor.copy(alpha = 0.2f),
-                                        border = BorderStroke(1.dp, dominantColor.copy(alpha = 0.5f)),
+                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Text(
-                                            text = audioSource,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = dominantColor,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textAlign = TextAlign.Center,
-                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = Color.Black.copy(alpha = 0.35f),
+                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
+                                        ) {
+                                            Text(
+                                                text = audioSource,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                color = Color.White.copy(alpha = 0.90f),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
                                     }
                                 } else {
                                     Spacer(Modifier.weight(2f))
@@ -906,6 +930,7 @@ fun NowPlayingScreen(
                                     text = formatTime(ui.durationMs),
                                     modifier = Modifier.weight(1f),
                                     style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White.copy(alpha = 0.70f),
                                     textAlign = TextAlign.End,
                                 )
                             }
@@ -916,7 +941,7 @@ fun NowPlayingScreen(
                                 isPlaying = ui.isPlaying,
                                 isShuffleActive = ui.shuffle,
                                 repeatMode = ui.repeatMode,
-                                dominantColor = dominantColor,
+                                dominantColor = Color.White,
                                 onCyclePlaybackMode = cyclePlaybackMode,
                                 onPrevious = { controller.seekToPrevious() },
                                 onPlayPause = { if (ui.isPlaying) controller.pause() else controller.play() },
@@ -933,13 +958,490 @@ fun NowPlayingScreen(
                             ) {
                                 showTrackDetails = true
                             }
-                            Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(10.dp))
+                            val outputDeviceLabel by PlaybackInfo.outputDevice.collectAsState()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 4.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    PlayerIcons.VolumeUp,
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "Reproduciendo en $outputDeviceLabel",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.65f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+              }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TidalNowPlayingLayout(
+    ui: PlayerUiState,
+    isFavorite: Boolean,
+    dominantColor: Color,
+    playbackOrigin: String,
+    showLyrics: Boolean,
+    isLoadingLyrics: Boolean,
+    lyricsResult: LyricsResult?,
+    isShuffle: Boolean,
+    repeatMode: Int,
+    mediaItemCount: Int,
+    onToggleLyrics: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onShareTrack: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onShowQueue: () -> Unit,
+    onShowTrackDetails: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onToggleRepeatMode: () -> Unit,
+    onSeekToPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onSeekToNext: () -> Unit,
+    onSeekTo: (Long) -> Unit,
+) {
+    val metadata = ui.mediaItem?.mediaMetadata
+    val outputDeviceLabel by PlaybackInfo.outputDevice.collectAsState()
+    val audioSource by PlaybackInfo.source.collectAsState()
+    val audioOutput by PlaybackInfo.output.collectAsState()
+
+    var isSeeking by remember { mutableStateOf(value = false) }
+    var seekValue by remember { mutableFloatStateOf(0f) }
+
+    val tidalTopTint = remember(dominantColor) {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(dominantColor.toArgb(), hsv)
+        hsv[1] = (hsv[1] * 0.85f).coerceIn(0.40f, 0.85f)
+        hsv[2] = (hsv[2] * 0.42f).coerceIn(0.20f, 0.40f)
+        Color(android.graphics.Color.HSVToColor(hsv))
+    }
+
+    val tidalBgBrush = Brush.verticalGradient(
+        colors = listOf(
+            tidalTopTint,
+            Color(0xFF0C0C12),
+            Color(0xFF000000),
+        ),
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tidalBgBrush),
+    ) {
+        val isLandscape = maxWidth > maxHeight
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "PLAYING FROM",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.50f),
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp,
+                    )
+                    Text(
+                        text = playbackOrigin.ifBlank { "Música" },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (isLandscape) {
+                    var showVolume by remember { mutableStateOf(false) }
+                    Box {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.Black.copy(alpha = 0.40f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+                            modifier = Modifier.clickable { showVolume = true },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    PlayerIcons.VolumeUp,
+                                    contentDescription = "Ajustar volumen",
+                                    tint = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = showVolume,
+                            onDismissRequest = { showVolume = false },
+                            containerColor = liquidGlassMenuContainerColor(),
+                            shape = RoundedCornerShape(16.dp),
+                            border = liquidGlassBorder(),
+                        ) {
+                            SystemVolumeControl(
+                                dominantColor = Color.White,
+                                modifier = Modifier
+                                    .width(280.dp)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
                         }
                     }
                 }
             }
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                val side = minOf(maxWidth, maxHeight) * 1f
+                Box(
+                    modifier = Modifier
+                        .size(side)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .pointerInput(Unit) {
+                            detectTapGestures { onToggleLyrics() }
+                        },
+                ) {
+                    if (!showLyrics) {
+                        Crossfade(
+                            targetState = ui.art,
+                            animationSpec = tween(durationMillis = 400),
+                            label = "TidalArtCrossfade",
+                        ) { art ->
+                            art?.let {
+                                Image(
+                                    bitmap = it,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    } else {
+                        LyricsView(
+                            lyricsResult = lyricsResult,
+                            isLoading = isLoadingLyrics,
+                            positionMs = ui.positionMs,
+                            art = ui.art,
+                            title = metadata?.title?.toString(),
+                            artist = metadata?.artist?.toString(),
+                            onSeekTo = onSeekTo,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = metadata?.title?.toString().orEmpty(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .basicMarquee(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = metadata?.artist?.toString().orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.70f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Icon(
+                        imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
+                        contentDescription = "Favorito",
+                        tint = if (isFavorite) Color.White else Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clickable(onClick = onToggleFavorite),
+                    )
+                    Icon(
+                        imageVector = PlayerIcons.Share,
+                        contentDescription = "Compartir",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clickable(onClick = onShareTrack),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            val maxValue = ui.durationMs.coerceAtLeast(1L).toFloat()
+            val currentPos = if (isSeeking) seekValue else ui.positionMs.toFloat()
+            val progressFraction = (currentPos / maxValue).coerceIn(0f, 1f)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+            ) {
+                LinearProgressIndicator(
+                    progress = { progressFraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.25f),
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.60f),
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF261D12),
+                        border = BorderStroke(1.dp, Color(0xFF5E4522)),
+                    ) {
+                        Text(
+                            text = audioOutput.ifBlank { audioSource.ifBlank { "Hi-Res Lossless" } },
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = Color(0xFFFFB800),
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        )
+                    }
+
+                    Text(
+                        text = formatTime(ui.durationMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.60f),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = PlayerIcons.Shuffle,
+                    contentDescription = "Aleatorio",
+                    tint = if (isShuffle) Color(0xFF00FFFF) else Color.White.copy(alpha = 0.60f),
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clickable(onClick = onToggleShuffle),
+                )
+
+                Icon(
+                    imageVector = PlayerIcons.SkipPrevious,
+                    contentDescription = "Anterior",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clickable(onClick = onSeekToPrevious),
+                )
+
+                Icon(
+                    imageVector = if (ui.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
+                    contentDescription = if (ui.isPlaying) "Pausar" else "Reproducir",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(onClick = onPlayPause),
+                )
+
+                Icon(
+                    imageVector = PlayerIcons.SkipNext,
+                    contentDescription = "Siguiente",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clickable(onClick = onSeekToNext),
+                )
+
+                Icon(
+                    imageVector = if (repeatMode == Player.REPEAT_MODE_ONE) PlayerIcons.RepeatOne else PlayerIcons.Repeat,
+                    contentDescription = "Repetir",
+                    tint = if (repeatMode != Player.REPEAT_MODE_OFF) Color(0xFF00FFFF) else Color.White.copy(alpha = 0.60f),
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clickable(onClick = onToggleRepeatMode),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    modifier = Modifier.clickable(onClick = onShowQueue),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = mediaItemCount.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            PlayerIcons.Queue,
+                            contentDescription = "Cola",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+
+                Icon(
+                    PlayerIcons.MusicNote,
+                    contentDescription = "Letra",
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clickable(onClick = onToggleLyrics),
+                )
+
+                Icon(
+                    PlayerIcons.Equalizer,
+                    contentDescription = "Ecualizador",
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clickable(onClick = onOpenEqualizer),
+                )
+
+                Icon(
+                    PlayerIcons.Info,
+                    contentDescription = "Info",
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clickable(onClick = onShowTrackDetails),
+                )
+            }
+
+            Text(
+                text = "Reproduciendo en $outputDeviceLabel",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = Color.White.copy(alpha = 0.50f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
+                textAlign = TextAlign.Center,
+            )
         }
     }
+}
+
+@Composable
+private fun TidalNowPlayingLayout(
+    ui: PlayerUiState,
+    controller: MediaController,
+    isFavorite: Boolean,
+    dominantColor: Color,
+    playbackOrigin: String,
+    showLyrics: Boolean,
+    isLoadingLyrics: Boolean,
+    lyricsResult: LyricsResult?,
+    onToggleLyrics: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onShareTrack: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onShowQueue: () -> Unit,
+    onShowTrackDetails: () -> Unit,
+) {
+    TidalNowPlayingLayout(
+        ui = ui,
+        isFavorite = isFavorite,
+        dominantColor = dominantColor,
+        playbackOrigin = playbackOrigin,
+        showLyrics = showLyrics,
+        isLoadingLyrics = isLoadingLyrics,
+        lyricsResult = lyricsResult,
+        isShuffle = controller.shuffleModeEnabled,
+        repeatMode = controller.repeatMode,
+        mediaItemCount = controller.mediaItemCount,
+        onToggleLyrics = onToggleLyrics,
+        onToggleFavorite = onToggleFavorite,
+        onShareTrack = onShareTrack,
+        onOpenEqualizer = onOpenEqualizer,
+        onShowQueue = onShowQueue,
+        onShowTrackDetails = onShowTrackDetails,
+        onToggleShuffle = { controller.shuffleModeEnabled = !controller.shuffleModeEnabled },
+        onToggleRepeatMode = {
+            controller.repeatMode = when (controller.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        },
+        onSeekToPrevious = { controller.seekToPrevious() },
+        onPlayPause = { if (ui.isPlaying) controller.pause() else controller.play() },
+        onSeekToNext = { controller.seekToNext() },
+        onSeekTo = { timeMs -> controller.seekTo(timeMs) },
+    )
 }
 
 @Composable
@@ -947,68 +1449,61 @@ private fun LyricsView(
     lyricsResult: LyricsResult?,
     isLoading: Boolean,
     positionMs: Long,
-    dominantColor: Color,
+    art: ImageBitmap? = null,
+    title: String? = null,
+    artist: String? = null,
     onSeekTo: (Long) -> Unit,
 ) {
-    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val onSurfaceMuted = MaterialTheme.colorScheme.onSurfaceVariant
+    val onSurface = Color.White
+    val onSurfaceMuted = Color.White.copy(alpha = 0.38f)
 
-    val activeColor = remember(dominantColor, surfaceColor) {
-        val domLuminance = dominantColor.luminance()
-        val bgLuminance = surfaceColor.luminance()
-        if (kotlin.math.abs(domLuminance - bgLuminance) < 0.25f) {
-            if (bgLuminance < 0.5f) Color(0xFFFFD700) else Color(0xFF8A6D1A)
-        } else {
-            dominantColor
-        }
-    }
-
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(16.dp))
-            .background(surfaceColor)
-            .padding(16.dp),
+            .background(Color.Black.copy(alpha = 0.30f))
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val viewportHeight = maxHeight
+
         when {
             isLoading -> {
-                CircularProgressIndicator(color = activeColor)
+                CircularProgressIndicator(color = Color.White)
             }
             (lyricsResult == null) || (lyricsResult.lines.isEmpty()) -> {
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    horizontalAlignment = Alignment.Start,
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier.padding(16.dp),
                 ) {
                     Text(
                         "Sin letra sincronizada",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = onSurface,
+                        fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "Coloca un archivo .lrc o asegúrate de que la canción tenga la letra incrustada.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = onSurfaceMuted,
-                        textAlign = TextAlign.Center,
+                        textAlign = TextAlign.Start,
                     )
                 }
             }
             !lyricsResult.isSynced -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(vertical = 24.dp),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    contentPadding = PaddingValues(vertical = 48.dp),
                 ) {
-                    items(lyricsResult.lines) { [_, text] ->
+                    items(lyricsResult.lines) { line ->
                         Text(
-                            text = text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = onSurface,
-                            textAlign = TextAlign.Center,
+                            text = line.text,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = onSurfaceMuted,
+                            textAlign = TextAlign.Start,
                         )
                     }
                 }
@@ -1016,51 +1511,122 @@ private fun LyricsView(
             else -> {
                 val lines = lyricsResult.lines
                 val activeIndex = remember(lines, positionMs) {
-                    lines.indexOfLast { [timeMs, _] -> timeMs <= positionMs }.coerceAtLeast(0)
+                    lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
                 }
                 val listState = rememberLazyListState()
 
                 LaunchedEffect(activeIndex) {
                     if (lines.isNotEmpty()) {
-                        listState.animateScrollToItem(
-                            index = (activeIndex - 2).coerceAtLeast(0),
-                        )
+                        listState.animateScrollToItem(index = activeIndex)
                     }
                 }
+
+                val halfPadding = (viewportHeight / 2).coerceAtLeast(80.dp)
 
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(vertical = 60.dp),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(28.dp),
+                    contentPadding = PaddingValues(top = halfPadding, bottom = halfPadding),
                 ) {
                     itemsIndexed(
                         lines,
-                        key = { index, [timeMs, _] -> index to timeMs },
-                    ) { index, (timeMs, text) ->
+                        key = { index, line -> index to line.timeMs },
+                    ) { index, line ->
                         val isActive = index == activeIndex
+                        val distance = kotlin.math.abs(index - activeIndex)
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (isActive) activeColor.copy(alpha = 0.18f) else Color.Transparent,
-                                )
-                                .clickable { onSeekTo(timeMs) }
-                                .padding(vertical = 8.dp, horizontal = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = text,
-                                style = if (isActive) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isActive) activeColor else onSurfaceMuted,
-                                textAlign = TextAlign.Center,
-                            )
+                        val alpha = when {
+                            isActive -> 1f
+                            distance == 1 -> 0.65f
+                            distance == 2 -> 0.45f
+                            else -> 0.25f
                         }
 
+                        val blurRadius = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            when {
+                                isActive -> 0.dp
+                                distance == 1 -> 0.5.dp
+                                distance == 2 -> 1.5.dp
+                                else -> 2.5.dp
+                            }
+                        } else {
+                            0.dp
+                        }
+
+                        Text(
+                            text = line.text,
+                            style = if (isActive) {
+                                MaterialTheme.typography.headlineMedium
+                            } else {
+                                MaterialTheme.typography.headlineSmall
+                            },
+                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                            color = Color.White.copy(alpha = alpha),
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .let { if (blurRadius > 0.dp && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) it.blur(blurRadius) else it }
+                                .clickable { onSeekTo(line.timeMs) }
+                                .padding(vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Top-Left Header: Mini Album Art & Track Title/Artist (Apple Music style)
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 4.dp, start = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.DarkGray),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (art != null) {
+                    Image(
+                        bitmap = art,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        PlayerIcons.Album,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+            if (!title.isNullOrBlank()) {
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 200.dp),
+                    )
+                    if (!artist.isNullOrBlank()) {
+                        Text(
+                            text = artist,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.65f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 200.dp),
+                        )
                     }
                 }
             }
@@ -1167,7 +1733,7 @@ fun NowPlayingScreenProposalPreview() {
                     maxLines = 1,
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(24.dp))
 
                 // Slider
                 LinearProgressIndicator(
@@ -1209,7 +1775,7 @@ fun NowPlayingScreenProposalPreview() {
                     isLandscape = false,
                     isPlaying = false,
                     isShuffleActive = true,
-                    repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF,
+                    repeatMode = Player.REPEAT_MODE_OFF,
                     dominantColor = Color(0xFFD4AF37),
                     onCyclePlaybackMode = {},
                     onPrevious = {},
@@ -1253,7 +1819,8 @@ fun LyricsViewPreview() {
                     ),
                     isLoading = false,
                     positionMs = 12000L,
-                    dominantColor = Color(0xFFD4AF37),
+                    title = "A.D.O. - Live",
+                    artist = "El Tri",
                 ) {}
             }
         }
@@ -1357,7 +1924,7 @@ fun NowPlayingRealisticLayoutPreview() {
                     maxLines = 1,
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(24.dp))
 
                 var previewSliderValue by remember { mutableFloatStateOf(75000f) }
                 WaveformSlider(
@@ -1410,7 +1977,7 @@ fun NowPlayingRealisticLayoutPreview() {
                     isLandscape = false,
                     isPlaying = true,
                     isShuffleActive = true,
-                    repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF,
+                    repeatMode = Player.REPEAT_MODE_OFF,
                     dominantColor = Color(0xFFD4AF37),
                     onCyclePlaybackMode = {},
                     onPrevious = {},
@@ -1428,8 +1995,58 @@ fun NowPlayingRealisticLayoutPreview() {
                     onAddToPlaylist = {},
                 ) {}
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(24.dp))
             }
+        }
+    }
+}
+
+@Preview(name = "Tidal Now Playing Layout Preview", showBackground = true, widthDp = 412, heightDp = 892)
+@Composable
+fun TidalNowPlayingLayoutPreview() {
+    com.example.mifi.ui.theme.MiFiTheme(darkTheme = true) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            val sampleMediaItem = Song(
+                1L,
+                "A.D.O. - Live",
+                "El Tri",
+                "El Tri Unplugged",
+                231000L,
+                null,
+                Uri.EMPTY,
+            ).toMediaItem()
+
+            val uiState = PlayerUiState().apply {
+                mediaItem = sampleMediaItem
+                isPlaying = true
+                durationMs = 231000L
+                positionMs = 85000L
+            }
+
+            TidalNowPlayingLayout(
+                ui = uiState,
+                isFavorite = true,
+                dominantColor = Color(0xFFD4AF37),
+                playbackOrigin = "Álbum · El Tri Unplugged",
+                showLyrics = false,
+                isLoadingLyrics = false,
+                lyricsResult = null,
+                isShuffle = true,
+                repeatMode = Player.REPEAT_MODE_OFF,
+                mediaItemCount = 12,
+                onToggleLyrics = {},
+                onToggleFavorite = {},
+                onShareTrack = {},
+                onOpenEqualizer = {},
+                onShowQueue = {},
+                onShowTrackDetails = {},
+                onToggleShuffle = {},
+                onToggleRepeatMode = {},
+                onSeekToPrevious = {},
+                onPlayPause = {},
+                onSeekToNext = {},
+                onSeekTo = {},
+            )
         }
     }
 }

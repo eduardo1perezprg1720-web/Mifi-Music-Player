@@ -16,14 +16,14 @@ import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
 @Stable
-class PlayerUiState(controller: MediaController) {
-    var mediaItem by mutableStateOf<MediaItem?>(controller.currentMediaItem)
-    var isPlaying by mutableStateOf(controller.isPlaying)
+class PlayerUiState(controller: MediaController? = null) {
+    var mediaItem by mutableStateOf<MediaItem?>(controller?.currentMediaItem)
+    var isPlaying by mutableStateOf(controller?.isPlaying == true)
     var durationMs by mutableLongStateOf(0L)
     var positionMs by mutableLongStateOf(0L)
     var art by mutableStateOf<ImageBitmap?>(null)
-    var shuffle by mutableStateOf(controller.shuffleModeEnabled)
-    var repeatMode by mutableIntStateOf(controller.repeatMode)
+    var shuffle by mutableStateOf(controller?.shuffleModeEnabled == true)
+    var repeatMode by mutableIntStateOf(controller?.repeatMode ?: 0)
     var revision by mutableIntStateOf(0) // cambia con cada evento; refresca la cola
 }
 

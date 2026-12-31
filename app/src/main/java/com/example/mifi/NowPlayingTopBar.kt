@@ -1,6 +1,8 @@
 package com.example.mifi
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,7 +63,7 @@ internal fun NowPlayingTopBar(
                 modifier = Modifier
                     .size(width = 44.dp, height = 4.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                    .background(Color.White.copy(alpha = 0.45f))
                     .clickable(onClick = onClose)
                     .semantics { contentDescription = "Cerrar reproductor" },
             )
@@ -75,14 +77,14 @@ internal fun NowPlayingTopBar(
                 Text(
                     text = "REPRODUCIENDO DESDE",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.65f),
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.1.sp,
                 )
                 Text(
                     text = if (artist.isNotBlank()) "${playbackOrigin.ifBlank { "Música" }} · $artist" else playbackOrigin.ifBlank { "Música" },
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = Color.White.copy(alpha = 0.95f),
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -274,15 +276,18 @@ private fun TopActionButton(
     contentDescription: String,
     buttonSize: Dp = 35.dp,
     iconSize: Dp = 18.dp,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    tint: Color = Color.White,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    LiquidGlassSurface(
-        modifier = Modifier.size(buttonSize),
-        shape = CircleShape,
-        elevation = 6.dp,
-        onClick = onClick.takeIf { enabled },
+    Box(
+        modifier = Modifier
+            .size(buttonSize)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,

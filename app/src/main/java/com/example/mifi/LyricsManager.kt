@@ -268,6 +268,9 @@ object LyricsManager {
 
     fun parseLrc(content: String): LyricsResult {
         val timestampRegex = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{2,3}))?]""")
+        val inlineTimestampRegex = Regex("""<(\d{1,2}):(\d{2})(?:[.:](\d{2,3}))?>""")
+        val prefixRegex = Regex("""^[a-zA-Z0-9]+:\s*""")
+
         val lines = mutableListOf<LyricLine>()
         var isSynced = false
         var globalOffsetMs = 0L
@@ -289,11 +292,14 @@ object LyricsManager {
                 return@forEach
             }
 
-            val matches = timestampRegex.findAll(trimmed).toList()
-            if (matches.isNotEmpty()) {
+            val squareMatches = timestampRegex.findAll(trimmed).toList()
+            if (squareMatches.isNotEmpty()) {
                 isSynced = true
-                val lyricText = trimmed.replace(timestampRegex, "").trim()
-                for (match in matches) {
+                var cleanText = trimmed.replace(timestampRegex, "")
+                cleanText = inlineTimestampRegex.replace(cleanText, "")
+                cleanText = prefixRegex.replace(cleanText, "").trim()
+
+                for (match in squareMatches) {
                     val min = match.groupValues[1].toLongOrNull() ?: 0L
                     val sec = match.groupValues[2].toLongOrNull() ?: 0L
                     val fracStr = match.groupValues[3]
@@ -304,10 +310,31 @@ object LyricsManager {
                         else -> 0L
                     }
                     val timeMs = (min * 60_000L) + (sec * 1_000L) + frac + globalOffsetMs
-                    lines.add(LyricLine(timeMs.coerceAtLeast(0L), lyricText))
+                    lines.add(LyricLine(timeMs.coerceAtLeast(0L), cleanText))
                 }
-            } else if (trimmed.isNotEmpty() && !trimmed.startsWith("[")) {
-                lines.add(LyricLine(0L, trimmed))
+            } else {
+                val inlineMatches = inlineTimestampRegex.findAll(trimmed).toList()
+                if (inlineMatches.isNotEmpty()) {
+                    isSynced = true
+                    val firstMatch = inlineMatches.first()
+                    val min = firstMatch.groupValues[1].toLongOrNull() ?: 0L
+                    val sec = firstMatch.groupValues[2].toLongOrNull() ?: 0L
+                    val fracStr = firstMatch.groupValues[3]
+                    val frac = when (fracStr.length) {
+                        1 -> (fracStr.toLongOrNull() ?: 0L) * 100
+                        2 -> (fracStr.toLongOrNull() ?: 0L) * 10
+                        3 -> fracStr.toLongOrNull() ?: 0L
+                        else -> 0L
+                    }
+                    val timeMs = (min * 60_000L) + (sec * 1_000L) + frac + globalOffsetMs
+
+                    var cleanText = inlineTimestampRegex.replace(trimmed, "")
+                    cleanText = prefixRegex.replace(cleanText, "").trim()
+
+                    lines.add(LyricLine(timeMs.coerceAtLeast(0L), cleanText))
+                } else if (trimmed.isNotEmpty() && !trimmed.startsWith("[")) {
+                    lines.add(LyricLine(0L, trimmed))
+                }
             }
         }
 

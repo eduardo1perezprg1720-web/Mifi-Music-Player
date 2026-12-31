@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -108,7 +109,7 @@ fun rememberSongThumbnail(songId: Long?, pixels: Int = 256): ImageBitmap? {
 
 @Composable
 fun rememberDominantColor(art: ImageBitmap?): Color {
-    var dominantColor by remember(art) { mutableStateOf(Color(0xFFD4AF37)) }
+    var dominantColor by remember(art) { mutableStateOf(Color(0xFF2C3A50)) }
 
     LaunchedEffect(art) {
         if (art != null) {
@@ -117,11 +118,22 @@ fun rememberDominantColor(art: ImageBitmap?): Color {
                     val androidBitmap = art.asAndroidBitmap()
                     val palette = Palette.from(androidBitmap).generate()
                     val vibrant = palette.getVibrantColor(0.toInt())
-                    val dominantInt = if (vibrant != 0) vibrant else palette.getDominantColor(0xFFD4AF37.toInt())
+                    val dominantInt = if (vibrant != 0) vibrant else palette.getDominantColor(0xFF2C3A50.toInt())
                     dominantColor = Color(dominantInt)
                 }
             }
         }
     }
     return dominantColor
+}
+
+@Composable
+fun rememberAlbumArtBackground(dominantColor: Color): Color {
+    return remember(dominantColor) {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(dominantColor.toArgb(), hsv)
+        hsv[1] = (hsv[1] * 0.85f).coerceIn(0.35f, 0.82f)
+        hsv[2] = (hsv[2] * 0.58f).coerceIn(0.32f, 0.55f)
+        Color(android.graphics.Color.HSVToColor(hsv))
+    }
 }

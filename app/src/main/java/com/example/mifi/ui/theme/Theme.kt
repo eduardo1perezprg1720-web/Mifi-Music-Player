@@ -65,15 +65,41 @@ private val LightColorScheme = lightColorScheme(
     outlineVariant = OutlineVariantLight,
 )
 
+private val TidalColorScheme = darkColorScheme(
+    primary = Color(0xFF00FFFF), // Tidal Cyan
+    onPrimary = Color.Black,
+    primaryContainer = Color(0xFF003344),
+    onPrimaryContainer = Color(0xFF00FFFF),
+    secondary = Color(0xFFB3B3B3),
+    onSecondary = Color.Black,
+    background = Color(0xFF000000), // Pure Black (Tidal style)
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF0A0A0A),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF141414),
+    onSurfaceVariant = Color(0xFFB3B3B3),
+    surfaceDim = Color(0xFF000000),
+    surfaceBright = Color(0xFF1A1A1A),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF0A0A0A),
+    surfaceContainer = Color(0xFF121212),
+    surfaceContainerHigh = Color(0xFF1A1A1A),
+    surfaceContainerHighest = Color(0xFF222222),
+    outline = Color(0xFF262626),
+    outlineVariant = Color(0xFF1A1A1A),
+)
+
 @Composable
 fun MiFiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
+    tidalTheme: Boolean = false,
     albumArtColorScheme: ColorScheme? = null,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
         albumArtColorScheme != null -> albumArtColorScheme
+        tidalTheme -> TidalColorScheme
         dynamicColor && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)

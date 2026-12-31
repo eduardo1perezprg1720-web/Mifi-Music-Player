@@ -197,8 +197,7 @@ class PlaybackService : MediaLibraryService() {
                 decoderReuseEvaluation: DecoderReuseEvaluation?
             ) {
                 PlaybackInfo.source.value =
-                    "${codecName(format.sampleMimeType)} · ${khz(format.sampleRate)} kHz · " +
-                            "${format.channelCount} canales (${format.bitrate.let { if (it > 0) "${it / 1000} kbps" else "Lossless/Hi-Res" }})"
+                    "${codecName(format.sampleMimeType)} · ${khz(format.sampleRate)} kHz"
             }
 
             override fun onAudioTrackInitialized(
@@ -452,14 +451,14 @@ class PlaybackService : MediaLibraryService() {
 }
 
 private fun codecName(mime: String?): String = when (mime) {
-    "audio/flac" -> "FLAC Hi-Res"
-    "audio/alac" -> "ALAC Lossless"
+    "audio/flac" -> "FLAC"
+    "audio/alac" -> "ALAC"
     "audio/mpeg" -> "MP3"
-    "audio/mp4a-latm" -> "AAC High Quality"
-    "audio/raw" -> "WAV/PCM Master"
+    "audio/mp4a-latm" -> "AAC"
+    "audio/raw" -> "WAV"
     "audio/vorbis" -> "Vorbis"
     "audio/opus" -> "Opus"
-    else -> mime?.substringAfter("/") ?: "?"
+    else -> mime?.substringAfter("/")?.uppercase() ?: "AUDIO"
 }
 
 @OptIn(UnstableApi::class)

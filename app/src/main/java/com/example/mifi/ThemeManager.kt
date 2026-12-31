@@ -9,8 +9,9 @@ enum class ThemeMode(val label: String) {
     SYSTEM("Igual que el sistema"),
     LIGHT("Claro"),
     DARK("Oscuro"),
+    TIDAL("Tidal (Negro Puro & Cian)"),
     DYNAMIC("Dinámico (Material You)"),
-    ALBUM_ART("Adaptativo por carátula")
+    ALBUM_ART("Adaptativo por carátula"),
 }
 
 object ThemeManager {
