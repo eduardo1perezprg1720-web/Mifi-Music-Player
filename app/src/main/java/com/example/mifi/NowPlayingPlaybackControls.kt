@@ -47,6 +47,7 @@ internal fun nextPlaybackMode(current: PlaybackModeState): PlaybackModeState = w
     )
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun NowPlayingPlaybackControls(
     isLandscape: Boolean,

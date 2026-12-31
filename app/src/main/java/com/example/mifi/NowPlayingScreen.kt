@@ -477,8 +477,7 @@ fun NowPlayingScreen(
                         onShareTrack = { currentSong?.let(::shareSong) },
                         onOpenEqualizer = { showEqualizer = true },
                         onShowQueue = { showQueue = true },
-                        onShowTrackDetails = { showTrackDetails = true },
-                    )
+                    ) { showTrackDetails = true }
                 } else {
                     // Fondo atmosférico vivo derivado del color de la carátula
                     val adaptiveBgColor = rememberAlbumArtBackground(dominantColor)
@@ -1080,7 +1079,7 @@ private fun TidalNowPlayingLayout(
                 }
 
                 if (isLandscape) {
-                    var showVolume by remember { mutableStateOf(false) }
+                    var showVolume by remember { mutableStateOf(value = false) }
                     Box {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -1440,8 +1439,7 @@ private fun TidalNowPlayingLayout(
         onSeekToPrevious = { controller.seekToPrevious() },
         onPlayPause = { if (ui.isPlaying) controller.pause() else controller.play() },
         onSeekToNext = { controller.seekToNext() },
-        onSeekTo = { timeMs -> controller.seekTo(timeMs) },
-    )
+    ) { timeMs -> controller.seekTo(timeMs) }
 }
 
 @Composable
@@ -1498,9 +1496,9 @@ private fun LyricsView(
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                     contentPadding = PaddingValues(vertical = 48.dp),
                 ) {
-                    items(lyricsResult.lines) { line ->
+                    items(lyricsResult.lines) { (timeMs, text) ->
                         Text(
-                            text = line.text,
+                            text = if (timeMs >= 0) text else "",
                             style = MaterialTheme.typography.headlineSmall,
                             color = onSurfaceMuted,
                             textAlign = TextAlign.Start,
@@ -1567,7 +1565,7 @@ private fun LyricsView(
                             textAlign = TextAlign.Start,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .let { if (blurRadius > 0.dp && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) it.blur(blurRadius) else it }
+                                .let { if ((blurRadius > 0.dp) && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)) it.blur(blurRadius) else it }
                                 .clickable { onSeekTo(line.timeMs) }
                                 .padding(vertical = 4.dp),
                         )
@@ -2045,8 +2043,7 @@ fun TidalNowPlayingLayoutPreview() {
                 onSeekToPrevious = {},
                 onPlayPause = {},
                 onSeekToNext = {},
-                onSeekTo = {},
-            )
+            ) {}
         }
     }
 }

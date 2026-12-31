@@ -52,7 +52,7 @@ fun LibraryScreen() {
     }
 
     if (updateDialogInfo != null) {
-        val (newVer, url) = requireNotNull(updateDialogInfo)
+        val [newVer, url] = requireNotNull(updateDialogInfo)
         AlertDialog(
             onDismissRequest = { updateDialogInfo = null },
             title = { Text("¡Nueva versión disponible! (v$newVer)") },
@@ -183,14 +183,14 @@ fun LibraryScreen() {
             } catch (e: RecoverableSecurityException) {
                 pendingDeleteSongId = song.id
                 deleteLauncher.launch(
-                    IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build()
+                    IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build(),
                 )
             }
         }
     }
 
     val audioLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
+        ActivityResultContracts.RequestPermission(),
     ) { granted -> playbackState.hasAudioPermission = granted }
 
     if (showPlayer) {
