@@ -1,14 +1,9 @@
 package com.example.mifi
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -34,9 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +40,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
 import com.example.mifi.ui.theme.MiFiTheme
@@ -96,24 +90,13 @@ fun NowPlayingBarContent(
     onCreatePlaylist: () -> Unit = {},
     onToggleSearch: () -> Unit = {},
 ) {
-    var menuExpanded by remember { mutableStateOf(value = false) }
     val colorScheme = MaterialTheme.colorScheme
     val textColor = colorScheme.onSurface
     val textSubColor = colorScheme.onSurfaceVariant
     val iconColor = colorScheme.onSurface
     val artworkBg = colorScheme.surfaceVariant
 
-    val currentTabIcon = when (selectedTab) {
-        LibraryTab.CANCIONES -> PlayerIcons.MusicNote
-        LibraryTab.ALBUMES -> PlayerIcons.Album
-        LibraryTab.ARTISTAS -> PlayerIcons.Artist
-        LibraryTab.CARPETAS -> PlayerIcons.Folder
-        LibraryTab.FAVORITOS -> PlayerIcons.Favorite
-        LibraryTab.PLAYLIST -> PlayerIcons.Queue
-        LibraryTab.HISTORIAL -> PlayerIcons.History
-    }
-
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
@@ -126,57 +109,17 @@ fun NowPlayingBarContent(
             ),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        AnimatedVisibility(
-            visible = menuExpanded,
-            enter = fadeIn(animationSpec = tween(200)) + scaleIn(
-                initialScale = 0.85f,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-            ),
-            exit = fadeOut(animationSpec = tween(150)) + scaleOut(
-                targetScale = 0.85f,
-                animationSpec = tween(150),
-            ),
+        val isTablet = maxWidth >= 600.dp
+        val barMaxWidth = if (isTablet) 820.dp else maxWidth
+        Column(
+            modifier = Modifier.widthIn(max = barMaxWidth).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            LibraryTabRow(
-                selectedTab = selectedTab,
-                onTabSelected = { tab ->
-                    onTabSelected(tab)
-                    menuExpanded = false
-                },
-            ) { menuExpanded = false }
-        }
-
-        AnimatedVisibility(
-            visible = !menuExpanded,
-            enter = fadeIn(animationSpec = tween(200)) + scaleIn(initialScale = 0.95f),
-            exit = fadeOut(animationSpec = tween(150)),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // Botón circular izquierdo (Menú de pestañas)
-                LiquidGlassSurface(
-                    modifier = Modifier.size(52.dp),
-                    shape = CircleShape,
-                    elevation = 10.dp,
-                    onClick = { menuExpanded = true },
-                ) {
-                    Icon(
-                        imageVector = currentTabIcon,
-                        contentDescription = "Menú",
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-
                 if (mediaItem != null) {
-                    Spacer(Modifier.width(4.dp))
-                    // Píldora de reproducción con tiempo actual
                     Box(
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .height(52.dp),
                     ) {
                         LiquidGlassSurface(
@@ -269,46 +212,12 @@ fun NowPlayingBarContent(
                             }
                         }
                     }
-                    Spacer(Modifier.width(4.dp))
-                } else {
-                    Spacer(Modifier.weight(1f))
                 }
-
-                // Botones circulares derechos (Búsqueda y opcionalmente botón de Nueva Playlist justo encima)
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (selectedTab == LibraryTab.PLAYLIST) {
-                        LiquidGlassSurface(
-                            modifier = Modifier.size(52.dp),
-                            shape = CircleShape,
-                            elevation = 10.dp,
-                            onClick = onCreatePlaylist,
-                        ) {
-                            Icon(
-                                imageVector = PlayerIcons.Add,
-                                contentDescription = "Nueva playlist",
-                                tint = iconColor.copy(alpha = 0.9f),
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-                    LiquidGlassSurface(
-                        modifier = Modifier.size(52.dp),
-                        shape = CircleShape,
-                        elevation = 10.dp,
-                        onClick = onToggleSearch,
-                    ) {
-                        Icon(
-                            imageVector = PlayerIcons.Search,
-                            contentDescription = "Buscar",
-                            tint = iconColor.copy(alpha = 0.9f),
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-            }
+            LibraryTabRow(
+                selectedTab = selectedTab,
+                onTabSelected = onTabSelected,
+                onClose = {},
+            )
         }
     }
 }

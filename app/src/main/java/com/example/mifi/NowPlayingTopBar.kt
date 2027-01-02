@@ -69,7 +69,9 @@ internal fun NowPlayingTopBar(
             )
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -128,6 +130,7 @@ internal fun NowPlayingTrackActionsRow(
     albumActionEnabled: Boolean,
     artistActionEnabled: Boolean,
     showVolumeButton: Boolean = false,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onToggleFavorite: () -> Unit,
     onShareTrack: () -> Unit,
     onOpenEqualizer: () -> Unit,
@@ -149,7 +152,7 @@ internal fun NowPlayingTrackActionsRow(
         TopActionButton(
             icon = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
             contentDescription = if (isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
-            tint = if (isFavorite) dominantColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (isFavorite) MaterialTheme.colorScheme.primary else tint,
             buttonSize = 35.dp,
             iconSize = 18.dp,
             enabled = trackActionsEnabled,
@@ -161,6 +164,7 @@ internal fun NowPlayingTrackActionsRow(
                 TopActionButton(
                     icon = PlayerIcons.VolumeUp,
                     contentDescription = "Ajustar volumen",
+                    tint = tint,
                     buttonSize = 35.dp,
                     iconSize = 18.dp,
                 ) {
@@ -185,6 +189,7 @@ internal fun NowPlayingTrackActionsRow(
         TopActionButton(
             icon = PlayerIcons.Share,
             contentDescription = "Compartir",
+            tint = tint,
             buttonSize = 35.dp,
             iconSize = 18.dp,
             enabled = trackActionsEnabled,
@@ -194,6 +199,7 @@ internal fun NowPlayingTrackActionsRow(
             TopActionButton(
                 icon = PlayerIcons.MoreVert,
                 contentDescription = "Más opciones",
+                tint = tint,
                 buttonSize = 35.dp,
                 iconSize = 18.dp,
             ) {

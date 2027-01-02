@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,7 @@ fun PlaylistSection(
     onOpenPlaylist: (Playlist) -> Unit,
     onPickPlaylistCover: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onCreatePlaylist: () -> Unit = {},
     playlists: List<Playlist> = PlaylistManager.playlists.collectAsState().value,
 ) {
     var playlistToRename by remember { mutableStateOf<String?>(null) }
@@ -81,6 +83,26 @@ fun PlaylistSection(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Playlists",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalIconButton(onClick = onCreatePlaylist) {
+                Icon(
+                    PlayerIcons.Add,
+                    contentDescription = "Nueva playlist",
+                )
+            }
+        }
+
         if (playlists.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(32.dp),

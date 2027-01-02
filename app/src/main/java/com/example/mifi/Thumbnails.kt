@@ -114,13 +114,15 @@ fun rememberDominantColor(art: ImageBitmap?): Color {
     LaunchedEffect(art) {
         if (art != null) {
             withContext(Dispatchers.IO) {
-                runCatching {
+                    try {
                     val androidBitmap = art.asAndroidBitmap()
                     val palette = Palette.from(androidBitmap).generate()
                     val vibrant = palette.getVibrantColor(0.toInt())
                     val dominantInt = if (vibrant != 0) vibrant else palette.getDominantColor(0xFF2C3A50.toInt())
                     dominantColor = Color(dominantInt)
-                }
+                    } catch (_: Exception) {
+                        // Keep the default neutral color if palette extraction fails.
+                    }
             }
         }
     }

@@ -49,7 +49,11 @@ object ArtistImageManager {
     fun removeCustomImage(artistName: String) {
         val path = prefs?.getString(artistName, null)
         if (path != null) {
-            runCatching { File(path).delete() }
+            try {
+                File(path).delete()
+            } catch (_: Exception) {
+                // Ignore file cleanup failures.
+            }
         }
         prefs?.edit { remove(artistName) }
         customImages.value -= artistName

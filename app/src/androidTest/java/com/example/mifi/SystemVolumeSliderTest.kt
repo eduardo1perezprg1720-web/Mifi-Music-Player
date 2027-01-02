@@ -37,7 +37,7 @@ class SystemVolumeSliderTest {
         composeTestRule.onNodeWithText("55%").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Volumen del dispositivo")
             .performSemanticsAction(SemanticsActions.SetProgress) { setProgress ->
-                setProgress(0.8f)
+                setProgress(0.8f).let { }
             }
 
         assertEquals(0.8f, requestedVolume, 0.01f)

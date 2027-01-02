@@ -45,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -423,19 +424,63 @@ fun NowPlayingScreen(
     }
 
     val offsetY = remember { Animatable(0f) }
+    val entranceOffsetY = remember { Animatable(1200f) }
+    val entranceAlpha = remember { Animatable(0f) }
     val swipeOffsetX = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val dismissThresholdPx = with(LocalDensity.current) { 120.dp.toPx() }
+    val dismissHeightPx = with(LocalDensity.current) { 1000.dp.toPx() }
+
+    LaunchedEffect(Unit) {
+        launch {
+            entranceOffsetY.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow,
+                ),
+            )
+        }
+        launch {
+            entranceAlpha.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 320),
+            )
+        }
+    }
+
+    fun closeWithAnimation() {
+        scope.launch {
+            val alphaJob = launch {
+                entranceAlpha.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 220),
+                )
+            }
+            offsetY.animateTo(
+                targetValue = dismissHeightPx,
+                animationSpec = tween(durationMillis = 280),
+            )
+            alphaJob.join()
+            onClose()
+        }
+    }
 
     Dialog(
-        onDismissRequest = onClose,
+        onDismissRequest = { closeWithAnimation() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .offset { IntOffset(0, offsetY.value.roundToInt()) }
+                    .alpha(entranceAlpha.value)
+                    .offset {
+                        IntOffset(
+                            0,
+                            (entranceOffsetY.value + offsetY.value).roundToInt(),
+                        )
+                    }
                     .pointerInput(Unit) {
                         detectVerticalDragGestures(
                             onVerticalDrag = { change, dragAmount ->
@@ -447,7 +492,7 @@ fun NowPlayingScreen(
                             onDragEnd = {
                                 scope.launch {
                                     if (offsetY.value > dismissThresholdPx) {
-                                        onClose()
+                                        closeWithAnimation()
                                     } else {
                                         offsetY.animateTo(
                                             targetValue = 0f,
@@ -1046,13 +1091,41 @@ private fun TidalNowPlayingLayout(
     ) {
         val isLandscape = maxWidth > maxHeight
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        if (isLandscape) {
+            TidalTabletLayout(
+                ui = ui,
+                isFavorite = isFavorite,
+                playbackOrigin = playbackOrigin,
+                showLyrics = showLyrics,
+                isLoadingLyrics = isLoadingLyrics,
+                lyricsResult = lyricsResult,
+                isShuffle = isShuffle,
+                repeatMode = repeatMode,
+                mediaItemCount = mediaItemCount,
+                audioSource = audioSource,
+                audioOutput = audioOutput,
+                outputDeviceLabel = outputDeviceLabel,
+                onToggleLyrics = onToggleLyrics,
+                onToggleFavorite = onToggleFavorite,
+                onShareTrack = onShareTrack,
+                onOpenEqualizer = onOpenEqualizer,
+                onShowQueue = onShowQueue,
+                onShowTrackDetails = onShowTrackDetails,
+                onToggleShuffle = onToggleShuffle,
+                onToggleRepeatMode = onToggleRepeatMode,
+                onSeekToPrevious = onSeekToPrevious,
+                onPlayPause = onPlayPause,
+                onSeekToNext = onSeekToNext,
+                onSeekTo = onSeekTo,
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1076,44 +1149,6 @@ private fun TidalNowPlayingLayout(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-
-                if (isLandscape) {
-                    var showVolume by remember { mutableStateOf(value = false) }
-                    Box {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.Black.copy(alpha = 0.40f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
-                            modifier = Modifier.clickable { showVolume = true },
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    PlayerIcons.VolumeUp,
-                                    contentDescription = "Ajustar volumen",
-                                    tint = Color.White.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                        DropdownMenu(
-                            expanded = showVolume,
-                            onDismissRequest = { showVolume = false },
-                            containerColor = liquidGlassMenuContainerColor(),
-                            shape = RoundedCornerShape(16.dp),
-                            border = liquidGlassBorder(),
-                        ) {
-                            SystemVolumeControl(
-                                dominantColor = Color.White,
-                                modifier = Modifier
-                                    .width(280.dp)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                            )
-                        }
-                    }
                 }
             }
 
@@ -1390,6 +1425,329 @@ private fun TidalNowPlayingLayout(
                     .padding(bottom = 4.dp),
                 textAlign = TextAlign.Center,
             )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TidalTabletLayout(
+    ui: PlayerUiState,
+    isFavorite: Boolean,
+    playbackOrigin: String,
+    showLyrics: Boolean,
+    isLoadingLyrics: Boolean,
+    lyricsResult: LyricsResult?,
+    isShuffle: Boolean,
+    repeatMode: Int,
+    mediaItemCount: Int,
+    audioSource: String,
+    audioOutput: String,
+    outputDeviceLabel: String,
+    onToggleLyrics: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onShareTrack: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onShowQueue: () -> Unit,
+    onShowTrackDetails: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onToggleRepeatMode: () -> Unit,
+    onSeekToPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onSeekToNext: () -> Unit,
+    onSeekTo: (Long) -> Unit,
+) {
+    val metadata = ui.mediaItem?.mediaMetadata
+    var isSeeking by remember { mutableStateOf(value = false) }
+    var seekValue by remember { mutableFloatStateOf(0f) }
+    var showVolume by remember { mutableStateOf(value = false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 32.dp, vertical = 16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "PLAYING FROM",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.50f),
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp,
+                )
+                Text(
+                    text = playbackOrigin.ifBlank { "Música" },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.Black.copy(alpha = 0.40f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+                    modifier = Modifier.clickable { showVolume = true },
+                ) {
+                    Icon(
+                        PlayerIcons.VolumeUp,
+                        contentDescription = "Ajustar volumen",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier
+                            .size(44.dp)
+                            .padding(12.dp),
+                    )
+                }
+                DropdownMenu(
+                    expanded = showVolume,
+                    onDismissRequest = { showVolume = false },
+                    containerColor = liquidGlassMenuContainerColor(),
+                    shape = RoundedCornerShape(16.dp),
+                    border = liquidGlassBorder(),
+                ) {
+                    SystemVolumeControl(
+                        dominantColor = Color.White,
+                        modifier = Modifier
+                            .width(280.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center,
+            ) {
+                val artSize = minOf(maxWidth, maxHeight)
+                Box(
+                    modifier = Modifier
+                        .size(artSize)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .pointerInput(Unit) {
+                            detectTapGestures { onToggleLyrics() }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (!showLyrics) {
+                        Crossfade(
+                            targetState = ui.art,
+                            animationSpec = tween(durationMillis = 400),
+                            label = "TidalTabletArtCrossfade",
+                        ) { art ->
+                            art?.let {
+                                Image(
+                                    bitmap = it,
+                                    contentDescription = "Carátula",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    } else {
+                        LyricsView(
+                            lyricsResult = lyricsResult,
+                            isLoading = isLoadingLyrics,
+                            positionMs = ui.positionMs,
+                            art = ui.art,
+                            title = metadata?.title?.toString(),
+                            artist = metadata?.artist?.toString(),
+                            onSeekTo = onSeekTo,
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.Start,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = metadata?.title?.toString().orEmpty(),
+                            modifier = Modifier.basicMarquee(),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = metadata?.artist?.toString().orEmpty(),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White.copy(alpha = 0.70f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(
+                            imageVector = if (isFavorite) PlayerIcons.Favorite else PlayerIcons.FavoriteBorder,
+                            contentDescription = "Favorito",
+                            tint = if (isFavorite) Color.White else Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(24.dp).clickable(onClick = onToggleFavorite),
+                        )
+                        Icon(
+                            imageVector = PlayerIcons.Share,
+                            contentDescription = "Compartir",
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(22.dp).clickable(onClick = onShareTrack),
+                        )
+                    }
+                }
+
+                val maxValue = ui.durationMs.coerceAtLeast(1L).toFloat()
+                val currentPos = if (isSeeking) seekValue else ui.positionMs.toFloat()
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    WaveformSlider(
+                        value = currentPos,
+                        onValueChange = { value ->
+                            isSeeking = true
+                            seekValue = value
+                        },
+                        onValueChangeFinished = {
+                            onSeekTo(seekValue.toLong())
+                            isSeeking = false
+                        },
+                        valueRange = 0f..maxValue,
+                        dominantColor = Color.White,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(36.dp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = formatTime(if (isSeeking) seekValue.toLong() else ui.positionMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.60f),
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF261D12),
+                            border = BorderStroke(1.dp, Color(0xFF5E4522)),
+                        ) {
+                            Text(
+                                text = audioOutput.ifBlank { audioSource.ifBlank { "Hi-Res Lossless" } },
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = Color(0xFFFFB800),
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            )
+                        }
+                        Text(
+                            text = formatTime(ui.durationMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.60f),
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = PlayerIcons.Shuffle,
+                        contentDescription = "Aleatorio",
+                        tint = if (isShuffle) Color(0xFF00FFFF) else Color.White.copy(alpha = 0.60f),
+                        modifier = Modifier.size(24.dp).clickable(onClick = onToggleShuffle),
+                    )
+                    Icon(
+                        imageVector = PlayerIcons.SkipPrevious,
+                        contentDescription = "Anterior",
+                        tint = Color.White,
+                        modifier = Modifier.size(36.dp).clickable(onClick = onSeekToPrevious),
+                    )
+                    Icon(
+                        imageVector = if (ui.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
+                        contentDescription = if (ui.isPlaying) "Pausar" else "Reproducir",
+                        tint = Color.White,
+                        modifier = Modifier.size(48.dp).clickable(onClick = onPlayPause),
+                    )
+                    Icon(
+                        imageVector = PlayerIcons.SkipNext,
+                        contentDescription = "Siguiente",
+                        tint = Color.White,
+                        modifier = Modifier.size(36.dp).clickable(onClick = onSeekToNext),
+                    )
+                    Icon(
+                        imageVector = if (repeatMode == Player.REPEAT_MODE_ONE) PlayerIcons.RepeatOne else PlayerIcons.Repeat,
+                        contentDescription = "Repetir",
+                        tint = if (repeatMode != Player.REPEAT_MODE_OFF) Color(0xFF00FFFF) else Color.White.copy(alpha = 0.60f),
+                        modifier = Modifier.size(24.dp).clickable(onClick = onToggleRepeatMode),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White.copy(alpha = 0.12f),
+                        modifier = Modifier.clickable(onClick = onShowQueue),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = mediaItemCount.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(PlayerIcons.Queue, contentDescription = "Cola", tint = Color.White, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    Icon(PlayerIcons.MusicNote, contentDescription = "Letra", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(22.dp).clickable(onClick = onToggleLyrics))
+                    Icon(PlayerIcons.Equalizer, contentDescription = "Ecualizador", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(22.dp).clickable(onClick = onOpenEqualizer))
+                    Icon(PlayerIcons.Info, contentDescription = "Info", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(22.dp).clickable(onClick = onShowTrackDetails))
+                }
+
+                Text(
+                    text = "Reproduciendo en $outputDeviceLabel",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = Color.White.copy(alpha = 0.50f),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

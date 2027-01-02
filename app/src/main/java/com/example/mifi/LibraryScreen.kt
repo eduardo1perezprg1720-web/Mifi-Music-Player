@@ -354,7 +354,12 @@ fun LibraryScreen() {
                                     activePlaylistForCover = playlistName
                                     imagePickerLauncher.launch("image/*")
                                 },
-                                onDetailActiveChanged = { isDetailActive = it }
+                                onDetailActiveChanged = { isDetailActive = it },
+                                onTabSelected = { selectedTab = it },
+                                onCreatePlaylist = {
+                                    PlaylistManager.init(context)
+                                    showCreatePlaylist = true
+                                },
                             )
                         }
                     }

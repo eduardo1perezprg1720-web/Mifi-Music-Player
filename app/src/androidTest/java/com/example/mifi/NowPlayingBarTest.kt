@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.example.mifi.ui.theme.MiFiTheme
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -14,6 +15,34 @@ class NowPlayingBarTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @Test
+    fun nowPlayingBar_showsFourPrimaryTabsAndForwardsLibrarySelection() {
+        var selectedTab = LibraryTab.CANCIONES
+
+        composeTestRule.setContent {
+            MiFiTheme {
+                NowPlayingBarContent(
+                    mediaItem = null,
+                    art = null,
+                    isPlaying = false,
+                    onOpen = {},
+                    onSeekToPrevious = {},
+                    onPlayPause = {},
+                    onSeekToNext = {},
+                    selectedTab = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Canciones").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Álbum").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Favoritos").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Biblioteca").performClick()
+
+        assertEquals(LibraryTab.BIBLIOTECA, selectedTab)
+    }
 
     @Test
     fun nowPlayingBar_displaysMediaItemTitleAndArtist() {
@@ -105,6 +134,7 @@ class NowPlayingBarTest {
         }
 
         composeTestRule.onNodeWithContentDescription("Reproducir").assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription("Buscar").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Canciones").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Biblioteca").assertIsDisplayed()
     }
 }

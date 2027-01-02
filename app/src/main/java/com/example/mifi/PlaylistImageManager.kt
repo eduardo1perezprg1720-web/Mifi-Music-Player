@@ -49,7 +49,11 @@ object PlaylistImageManager {
     fun removeCustomImage(playlistName: String) {
         val path = prefs?.getString(playlistName, null)
         if (path != null) {
-            runCatching { File(path).delete() }
+            try {
+                File(path).delete()
+            } catch (_: Exception) {
+                // Ignore file cleanup failures.
+            }
         }
         prefs?.edit { remove(playlistName) }
         customImages.value -= playlistName

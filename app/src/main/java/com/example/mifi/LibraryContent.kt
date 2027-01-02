@@ -1,12 +1,25 @@
 package com.example.mifi
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -17,6 +30,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,7 +41,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.example.mifi.ui.theme.MiFiTheme
 import kotlinx.coroutines.launch
 
-enum class LibraryTab { CANCIONES, ALBUMES, ARTISTAS, CARPETAS, FAVORITOS, PLAYLIST, HISTORIAL }
+enum class LibraryTab {
+    CANCIONES,
+    ALBUMES,
+    FAVORITOS,
+    BIBLIOTECA,
+    ARTISTAS,
+    CARPETAS,
+    PLAYLIST,
+    HISTORIAL,
+}
 
 private sealed class LibraryDestination {
     object Tabs : LibraryDestination()
@@ -60,6 +83,8 @@ fun LibraryContent(
     onPickArtistImage: (String) -> Unit,
     onPickPlaylistCover: (String) -> Unit,
     onDetailActiveChanged: (Boolean) -> Unit = {},
+    onTabSelected: (LibraryTab) -> Unit = {},
+    onCreatePlaylist: () -> Unit = {},
 ) {
     var destination by remember { mutableStateOf<LibraryDestination>(LibraryDestination.Tabs) }
     val favorites by FavoritesManager.ids.collectAsState()
@@ -175,8 +200,29 @@ fun LibraryContent(
     Box(modifier = modifier.fillMaxSize()) {
         val q = query.trim()
 
-        when (selectedTab) {
-            LibraryTab.CANCIONES -> {
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                (
+                    slideInHorizontally(
+                        animationSpec = tween(durationMillis = 280),
+                        initialOffsetX = { if (forward) it / 3 else -it / 3 },
+                    ) + fadeIn(animationSpec = tween(durationMillis = 220))
+                ).togetherWith(
+                    slideOutHorizontally(
+                        animationSpec = tween(durationMillis = 220),
+                        targetOffsetX = { if (forward) -it / 3 else it / 3 },
+                    ) + fadeOut(animationSpec = tween(durationMillis = 180))
+                ).using(SizeTransform(clip = false))
+            },
+            label = "LibraryTabTransition",
+        ) { tab ->
+            when (tab) {
+                LibraryTab.BIBLIOTECA -> {
+                    LibraryBrowserView(onTabSelected = onTabSelected)
+                }
+                LibraryTab.CANCIONES -> {
                 val filtered = remember(songs, q, sortOption) {
                     songs.matching(q).applySort(sortOption)
                 }
@@ -189,8 +235,8 @@ fun LibraryContent(
                     onAddToEnd = onAddToEnd,
                     onDelete = onDelete,
                 )
-            }
-            LibraryTab.ALBUMES -> {
+                }
+                LibraryTab.ALBUMES -> {
                 val filtered = remember(albums, q) {
                     if (q.isEmpty()) albums else albums.filter {
                         it.name.contains(q, ignoreCase = true) ||
@@ -198,8 +244,8 @@ fun LibraryContent(
                     }
                 }
                 AlbumGrid(filtered, onClick = { album -> destination = LibraryDestination.AlbumDetail(album) })
-            }
-            LibraryTab.ARTISTAS -> {
+                }
+                LibraryTab.ARTISTAS -> {
                 val filtered = remember(artists, q) {
                     if (q.isEmpty()) artists else artists.filter {
                         it.name.contains(q, ignoreCase = true)
@@ -210,8 +256,8 @@ fun LibraryContent(
                     onClick = { artist -> destination = LibraryDestination.ArtistDetail(artist) },
                     onPickImage = onPickArtistImage,
                 )
-            }
-            LibraryTab.CARPETAS -> {
+                }
+                LibraryTab.CARPETAS -> {
                 val filtered = remember(folders, q) {
                     if (q.isEmpty()) folders else folders.filter {
                         it.name.contains(q, ignoreCase = true) ||
@@ -219,8 +265,8 @@ fun LibraryContent(
                     }
                 }
                 FolderList(filtered, onClick = { folder -> destination = LibraryDestination.FolderDetail(folder) })
-            }
-            LibraryTab.FAVORITOS -> {
+                }
+                LibraryTab.FAVORITOS -> {
                 val favoriteSongs = remember(songs, favorites) { songs.filter { it.id in favorites } }
                 val filtered = remember(favoriteSongs, q, sortOption) {
                     favoriteSongs.matching(q).applySort(sortOption)
@@ -247,14 +293,15 @@ fun LibraryContent(
                         onDelete = onDelete,
                     )
                 }
-            }
-            LibraryTab.PLAYLIST -> {
+                    }
+                    LibraryTab.PLAYLIST -> {
                 PlaylistSection(
                     onOpenPlaylist = { playlist -> destination = LibraryDestination.PlaylistDetail(playlist) },
                     onPickPlaylistCover = onPickPlaylistCover,
+                    onCreatePlaylist = onCreatePlaylist,
                 )
-            }
-            LibraryTab.HISTORIAL -> {
+                    }
+                    LibraryTab.HISTORIAL -> {
                 HistorySection(
                     songs = songs,
                     favorites = favorites,
@@ -264,6 +311,84 @@ fun LibraryContent(
                     onAddToEnd = onAddToEnd,
                     onDelete = onDelete,
                 ) { destination = LibraryDestination.ListeningStats }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryBrowserView(
+    onTabSelected: (LibraryTab) -> Unit,
+) {
+    val options = listOf(
+        LibraryTabItem(LibraryTab.ARTISTAS, "Artistas", PlayerIcons.Artist),
+        LibraryTabItem(LibraryTab.PLAYLIST, "Playlists", PlayerIcons.Queue),
+        LibraryTabItem(LibraryTab.CARPETAS, "Carpetas", PlayerIcons.Folder),
+        LibraryTabItem(LibraryTab.HISTORIAL, "Historial", PlayerIcons.History),
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        val isTablet = maxWidth >= 600.dp
+        val contentMaxWidth = if (isTablet) 920.dp else maxWidth
+        Column(
+            modifier = Modifier
+                .widthIn(max = contentMaxWidth)
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
+            verticalArrangement = Arrangement.Top,
+        ) {
+            Text(
+                text = "Biblioteca",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+            LazyVerticalGrid(
+                columns = if (isTablet) GridCells.Fixed(4) else GridCells.Adaptive(minSize = 150.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 12.dp),
+            ) {
+                items(options) { item ->
+                    Surface(
+                        onClick = { onTabSelected(item.tab) },
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        tonalElevation = 2.dp,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (isTablet) 140.dp else 112.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(30.dp),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -686,28 +811,22 @@ fun LibraryTabRow(
         listOf(
             LibraryTabItem(LibraryTab.CANCIONES, "Canciones", PlayerIcons.MusicNote),
             LibraryTabItem(LibraryTab.ALBUMES, "Álbum", PlayerIcons.Album),
-            LibraryTabItem(LibraryTab.ARTISTAS, "Artista", PlayerIcons.Artist),
-            LibraryTabItem(LibraryTab.CARPETAS, "Carpetas", PlayerIcons.Folder),
             LibraryTabItem(LibraryTab.FAVORITOS, "Favoritos", PlayerIcons.Favorite),
-            LibraryTabItem(LibraryTab.PLAYLIST, "Playlist", PlayerIcons.Queue),
-            LibraryTabItem(LibraryTab.HISTORIAL, "Historial", PlayerIcons.History),
+            LibraryTabItem(LibraryTab.BIBLIOTECA, "Biblioteca", PlayerIcons.Folder),
         )
     }
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(selectedTab) {
-        val index = tabs.indexOfFirst { it.tab == selectedTab }
-        if (index >= 0) {
-            scope.launch {
-                listState.animateScrollToItem(index)
-            }
-        }
-    }
+    val libraryActive = selectedTab in setOf(
+        LibraryTab.BIBLIOTECA,
+        LibraryTab.ARTISTAS,
+        LibraryTab.CARPETAS,
+        LibraryTab.PLAYLIST,
+        LibraryTab.HISTORIAL,
+    )
 
     LiquidGlassSurface(
         shape = CircleShape,
         elevation = 14.dp,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         val colorScheme = MaterialTheme.colorScheme
         val isDark = colorScheme.background.luminance() < 0.5f
@@ -717,67 +836,75 @@ fun LibraryTabRow(
         val activeBorder = colorScheme.primary.copy(alpha = if (isDark) 0.45f else 0.35f)
 
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            LazyRow(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                itemsIndexed(tabs) { _, item ->
-                    val selected = item.tab == selectedTab
+            tabs.forEach { item ->
+                val selected = if (item.tab == LibraryTab.BIBLIOTECA) libraryActive else item.tab == selectedTab
+                val selectedScale by animateFloatAsState(
+                    targetValue = if (selected) 1.06f else 1f,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "LibraryTabScale",
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = if (selected) activeColor else inactiveColor,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "LibraryTabIconColor",
+                )
+                val textColor by animateColorAsState(
+                    targetValue = if (selected) activeColor else inactiveColor,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "LibraryTabTextColor",
+                )
+                val itemBackground by animateColorAsState(
+                    targetValue = if (selected) activeBg else Color.Transparent,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "LibraryTabBackground",
+                )
 
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (selected) activeBg else Color.Transparent)
-                            .then(
-                                if (selected) Modifier.border(1.dp, activeBorder, CircleShape)
-                                else Modifier,
-                            )
-                            .clickable {
-                                onTabSelected(item.tab)
-                                onClose()
-                            }
-                            .padding(horizontal = 18.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.label,
-                                modifier = Modifier.size(24.dp),
-                                tint = if (selected) activeColor else inactiveColor,
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = item.label,
-                                color = if (selected) activeColor else inactiveColor,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1,
-                            )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .graphicsLayer {
+                            scaleX = selectedScale
+                            scaleY = selectedScale
                         }
+                        .background(itemBackground)
+                        .then(
+                            if (selected) Modifier.border(1.dp, activeBorder, CircleShape)
+                            else Modifier,
+                        )
+                        .clickable {
+                            onTabSelected(if (item.tab == LibraryTab.BIBLIOTECA) LibraryTab.BIBLIOTECA else item.tab)
+                            onClose()
+                        }
+                        .padding(horizontal = 4.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.label,
+                            modifier = Modifier.size(22.dp),
+                            tint = iconTint,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = item.label,
+                            color = textColor,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                        )
                     }
                 }
-            }
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.padding(end = 6.dp),
-            ) {
-                Icon(
-                    imageVector = PlayerIcons.Close,
-                    contentDescription = "Cerrar",
-                    tint = colorScheme.onSurface.copy(alpha = 0.80f),
-                    modifier = Modifier.size(20.dp),
-                )
             }
         }
     }

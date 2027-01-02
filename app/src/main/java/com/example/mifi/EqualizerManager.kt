@@ -42,7 +42,11 @@ object EqualizerManager {
         val numBands = runCatching { eq.numberOfBands }.getOrNull() ?: 0
 
         if (range == null || numBands <= 0) {
-            runCatching { eq.release() }
+            try {
+                eq.release()
+            } catch (_: Exception) {
+                // El dispositivo puede rechazar la liberacion sin afectar al resto de la app.
+            }
             return
         }
 
@@ -53,7 +57,11 @@ object EqualizerManager {
         val bands = (0 until numBands.toInt()).mapNotNull { i ->
             runCatching {
                 val level = p.getInt("band_$i", 0).coerceIn(minMb, maxMb)
-                runCatching { eq.setBandLevel(i.toShort(), level.toShort()) }
+                try {
+                    eq.setBandLevel(i.toShort(), level.toShort())
+                } catch (_: Exception) {
+                    // Conserva el nivel solicitado si el hardware no admite la banda.
+                }
                 val centerHz = (runCatching { eq.getCenterFreq(i.toShort()) }.getOrDefault(1000000)) / 1000
                 EqBand(i, centerHz, level)
             }.getOrNull()
@@ -94,8 +102,10 @@ object EqualizerManager {
     fun setBandLevel(index: Int, levelMb: Int) {
         val eq = equalizer
         if (eq != null) {
-            runCatching {
+            try {
                 eq.setBandLevel(index.toShort(), levelMb.toShort())
+            } catch (_: Exception) {
+                // Conserva el estado visual si el hardware rechaza el cambio.
             }
         }
         prefs?.edit { putInt("band_$index", levelMb) }
@@ -114,8 +124,16 @@ object EqualizerManager {
 
     fun release() {
         equalizer?.let { eq ->
-            runCatching { eq.enabled = false }
-            runCatching { eq.release() }
+            try {
+                eq.enabled = false
+            } catch (_: Exception) {
+                // Ignore hardware cleanup failures.
+            }
+            try {
+                eq.release()
+            } catch (_: Exception) {
+                // Ignore hardware cleanup failures.
+            }
         }
         equalizer = null
         state.value = EqState()

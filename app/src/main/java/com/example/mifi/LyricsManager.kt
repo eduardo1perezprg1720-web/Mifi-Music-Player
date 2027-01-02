@@ -59,12 +59,14 @@ object LyricsManager {
 
             for (file in candidates) {
                 if (file.exists() && file.canRead()) {
-                    runCatching {
+                    try {
                         val text = file.readText(Charsets.UTF_8)
                         val parsed = parseLrc(text)
                         if (parsed.lines.isNotEmpty()) {
                             return@withContext parsed
                         }
+                    } catch (_: Exception) {
+                        // Continue with other candidate files.
                     }
                 }
             }
@@ -99,7 +101,11 @@ object LyricsManager {
         } catch (_: Exception) {
             // Continuar con el lector directo si retriever falla
         } finally {
-            runCatching { retriever.release() }
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+                // Ignore retriever cleanup failures.
+            }
         }
 
         // 3. Lector directo de metadatos incrustados (ID3v2 USLT, Vorbis LYRICS, MP4 ©lyr)
