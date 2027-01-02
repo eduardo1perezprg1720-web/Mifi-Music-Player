@@ -304,11 +304,7 @@ fun LibraryScreen() {
                         onOpen = { showPlayer = true },
                         selectedTab = selectedTab,
                         onTabSelected = { selectedTab = it },
-                        onCreatePlaylist = {
-                            PlaylistManager.init(context)
-                            showCreatePlaylist = true
-                        },
-                    ) { searchOpen = !searchOpen }
+                    )
                 }
             ) { padding ->
                 CompositionLocalProvider(
@@ -356,11 +352,10 @@ fun LibraryScreen() {
                                 },
                                 onDetailActiveChanged = { isDetailActive = it },
                                 onTabSelected = { selectedTab = it },
-                                onCreatePlaylist = {
-                                    PlaylistManager.init(context)
-                                    showCreatePlaylist = true
-                                },
-                            )
+                            ) {
+                                PlaylistManager.init(context)
+                                showCreatePlaylist = true
+                            }
                         }
                     }
                 }

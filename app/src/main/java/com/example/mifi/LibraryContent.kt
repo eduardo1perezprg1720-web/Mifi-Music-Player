@@ -16,7 +16,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -213,7 +212,7 @@ fun LibraryContent(
                     slideOutHorizontally(
                         animationSpec = tween(durationMillis = 220),
                         targetOffsetX = { if (forward) -it / 3 else it / 3 },
-                    ) + fadeOut(animationSpec = tween(durationMillis = 180))
+                    ) + fadeOut(animationSpec = tween(durationMillis = 180)),
                 ).using(SizeTransform(clip = false))
             },
             label = "LibraryTabTransition",

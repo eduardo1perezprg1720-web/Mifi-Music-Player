@@ -3,7 +3,6 @@ package com.example.mifi
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,8 +51,6 @@ fun NowPlayingBar(
     onOpen: () -> Unit,
     selectedTab: LibraryTab = LibraryTab.CANCIONES,
     onTabSelected: (LibraryTab) -> Unit = {},
-    onCreatePlaylist: () -> Unit = {},
-    onToggleSearch: () -> Unit = {},
 ) {
     val ui = controller?.let { rememberPlayerUiState(it) }
 
@@ -70,8 +67,6 @@ fun NowPlayingBar(
         onSeekToNext = { controller?.seekToNext() },
         selectedTab = selectedTab,
         onTabSelected = onTabSelected,
-        onCreatePlaylist = onCreatePlaylist,
-        onToggleSearch = onToggleSearch,
     )
 }
 
@@ -87,8 +82,6 @@ fun NowPlayingBarContent(
     onSeekToNext: () -> Unit,
     selectedTab: LibraryTab = LibraryTab.CANCIONES,
     onTabSelected: (LibraryTab) -> Unit = {},
-    onCreatePlaylist: () -> Unit = {},
-    onToggleSearch: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val textColor = colorScheme.onSurface
@@ -252,7 +245,6 @@ fun NowPlayingBarPreview() {
                 onSeekToPrevious = {},
                 onPlayPause = {},
                 onSeekToNext = {},
-                onCreatePlaylist = {},
             )
         }
     }
@@ -313,7 +305,6 @@ fun NowPlayingBarEmptyPreview() {
                 onSeekToPrevious = {},
                 onPlayPause = {},
                 onSeekToNext = {},
-                onCreatePlaylist = {},
             )
         }
     }
